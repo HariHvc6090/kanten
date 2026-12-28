@@ -32,18 +32,18 @@ public struct KeySteps: Equatable, Sendable {
     }
 }
 
-/// Counts whole steps when scrubbing with the arrow keys.
+/// Counts whole steps for everything that is done with key presses.
 public struct StepCounter: Equatable, Sendable {
     /// Key presses for the way from edge to edge.
-    public static let stepsPerSwipe = 24.0
+    let stepsPerSwipe: Double
     private var way = 0.0
     public private(set) var count = 0
-    public init() {}
+    public init(stepsPerSwipe: Double = 24) { self.stepsPerSwipe = stepsPerSwipe }
 
     /// How many steps are added now, backwards is negative.
     public mutating func move(by fraction: Double) -> Int {
         guard fraction.isFinite else { return 0 }
-        way += fraction * Self.stepsPerSwipe
+        way += fraction * stepsPerSwipe
         // Only after a whole step, so a trembling finger does not jump back and forth.
         let new = Int((way - Double(count) + (way >= Double(count) ? 1e-9 : -1e-9)).rounded(.towardZero))
         count += new

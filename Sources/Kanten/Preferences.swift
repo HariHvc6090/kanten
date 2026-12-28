@@ -4,6 +4,8 @@ import KantenCore
 
 /// SwiftUI has an `Edge` too. In this app it always means the edge of the trackpad.
 typealias Edge = KantenCore.Edge
+/// The same with Apple's old Carbon, which knows the keyboard layouts.
+typealias Control = KantenCore.Control
 
 enum Language: String, CaseIterable {
     case english = "en", german = "de"

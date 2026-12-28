@@ -82,3 +82,16 @@ final class MappingTests: XCTestCase {
         m.isOn = false; XCTAssertTrue(m.activeEdges.isEmpty && m.activeCorners.isEmpty)
     }
 }
+
+final class SuggestionTests: XCTestCase {
+    func testSuitsTheApp() {
+        var base = Mapping.standard
+        base[.top] = .microphone; base.isOn = false
+        let safari = Mapping.suggestion(for: "com.apple.Safari", basedOn: base)
+        XCTAssertEqual(safari?[.bottom], .tabs); XCTAssertEqual(safari?[.left], .zoom)
+        XCTAssertEqual(safari?[.top], .microphone, "the rest stays")
+        XCTAssertEqual(safari?.isOn, true)
+        XCTAssertEqual(Mapping.suggestion(for: "com.apple.iWork.Pages", basedOn: base)?[.bottom], .undo)
+        XCTAssertNil(Mapping.suggestion(for: "com.spotify.client", basedOn: base))
+    }
+}

@@ -3,7 +3,12 @@ import Foundation
 /// What an edge controls.
 public enum Control: String, CaseIterable, Sendable {
     case scrub, arrowKeys, changeTrack, volume, microphone, display, keyboardLight, off
-    case alertVolume, switchApps
+    case alertVolume, switchApps, tabs, zoom, undo
+
+    /// Works with shortcuts of the app in front, step by step.
+    public var stepsPerSwipe: Double? { [.tabs: 10, .zoom: 10, .undo: 16][self] }
+    /// macOS only lets this through with the permission "Accessibility".
+    public var pressesKeys: Bool { stepsPerSwipe != nil }
 }
 
 /// The four corners of the trackpad.
@@ -54,6 +59,25 @@ public struct Mapping: Equatable, Sendable {
     public init(edges: [Edge: Control] = [:], corners: [Corner: Action] = [:]) {
         self.edges = edges; self.corners = corners
     }
+    /// A setup that suits an app, based on the one people use everywhere. `nil` if there is nothing special about the app.
+    public static func suggestion(for app: String, basedOn base: Mapping) -> Mapping? {
+        var m = base
+        m.isOn = true
+        if browsers.contains(app) || app == "com.apple.finder" { m[.left] = .zoom; m[.bottom] = .tabs }
+        else if documents.contains(where: app.hasPrefix) { m[.left] = .zoom; m[.bottom] = .undo }
+        else { return nil }
+        return m
+    }
+    public static let browsers: Set<String> = [
+        "com.apple.Safari", "com.apple.SafariTechnologyPreview", "com.google.Chrome", "org.mozilla.firefox", "com.microsoft.edgemac",
+        "company.thebrowser.Browser", "company.thebrowser.dia", "com.brave.Browser", "com.operasoftware.Opera", "com.vivaldi.Vivaldi",
+        "com.duckduckgo.macos.browser", "com.kagi.kagimacOS", "app.zen-browser.zen",
+    ]
+    private static let documents = [
+        "com.apple.Preview", "com.apple.TextEdit", "com.apple.iWork.", "com.apple.Pages", "com.apple.Numbers", "com.apple.Keynote", "com.apple.freeform",
+        "com.microsoft.Word", "com.microsoft.Excel", "com.microsoft.Powerpoint", "com.adobe.", "com.figma.", "com.bohemiancoding.sketch", "com.pixelmatorteam.",
+    ]
+
     public subscript(edge: Edge) -> Control {
         get { edges[edge] ?? .off }
         set { edges[edge] = newValue }
@@ -63,6 +87,7 @@ public struct Mapping: Equatable, Sendable {
         set { corners[corner] = newValue }
     }
     public var activeEdges: Set<Edge> { isOn ? Set(Edge.allCases.filter { self[$0] != .off }) : [] }
+    public var pressesKeys: Bool { activeEdges.contains { self[$0].pressesKeys } }
     public var activeCorners: Set<Corner> { isOn ? Set(Corner.allCases.filter { self[$0] != .nothing }) : [] }
 
     /// Unassigned and explicitly “off” are the same thing.

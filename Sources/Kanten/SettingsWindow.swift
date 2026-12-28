@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import KantenCore
 import ServiceManagement
 import SwiftUI
@@ -17,6 +18,12 @@ final class SettingsModel: ObservableObject {
         get { prefs.mapping(for: target) }
         set { objectWillChange.send(); prefs.mappings[target] = newValue }
     }
+    /// Only if it suits the app and is not in use yet.
+    var suggestion: Mapping? {
+        guard !target.isEmpty, let s = Mapping.suggestion(for: target, basedOn: prefs.mapping(for: nil)), s != mapping else { return nil }
+        return s
+    }
+    var lacksPermission: Bool { !Permissions.keys && prefs.mappings.values.contains(where: \.pressesKeys) }
     var apps: [String] { prefs.mappings.keys.filter { !$0.isEmpty }.sorted { SettingsModel.name($0) < SettingsModel.name($1) } }
 
     func binding<T>(_ path: ReferenceWritableKeyPath<Preferences, T>) -> Binding<T> {
@@ -56,12 +63,15 @@ private func type(_ size: CGFloat) -> Font { .system(size: size, weight: .light,
 struct SettingsView: View {
     @ObservedObject var model: SettingsModel
     @Environment(\.colorScheme) private var scheme
+    /// The answer is given in System Settings, so look again once a second.
+    private let clock = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
     private var paper: Color { scheme == .dark ? Color(white: 0.09) : .white }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
             header
             trackpad
+            if model.lacksPermission { permission }
             Divider()
             rules
             footer
@@ -77,6 +87,10 @@ struct SettingsView: View {
         HStack(spacing: 8) {
             Text("Kanten").font(type(22))
             Spacer()
+            if let suggestion = model.suggestion {
+                Button(tr("Use suggestion", "Vorschlag nehmen")) { model.mapping = suggestion }
+                    .help(suggestion.activeEdges.sorted { $0.rawValue < $1.rawValue }.map { "\($0.name): \(suggestion[$0].name)" }.joined(separator: "\n"))
+            }
             if !model.target.isEmpty {
                 Toggle(tr("On here", "Hier an"), isOn: Binding(get: { model.mapping.isOn }, set: { model.mapping.isOn = $0 })).toggleStyle(.checkbox)
                 Button(tr("Remove", "Entfernen")) { model.remove() }
@@ -93,6 +107,17 @@ struct SettingsView: View {
             }
             .fixedSize()
         }
+    }
+
+    private var permission: some View {
+        HStack(spacing: 16) {
+            Image(systemName: "exclamationmark.circle")
+            Text(tr("Your setup presses keys for you. macOS asks for the permission “Accessibility” for that.", "Deine Belegung drückt Tasten für dich. Dafür verlangt macOS die Freigabe „Bedienungshilfen“."))
+                .lineSpacing(4).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            Button(tr("Allow …", "Erlauben …")) { Permissions.requestKeys() }
+        }
+        .onReceive(clock) { _ in model.objectWillChange.send() }
     }
 
     private var trackpad: some View {

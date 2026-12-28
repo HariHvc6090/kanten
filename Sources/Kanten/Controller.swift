@@ -36,6 +36,8 @@ final class Controller {
         let take: (Int) -> Void
     }
     private var selection: Selection?
+    /// Tabs, zoom and undo. `nil` if the permission is missing.
+    private var steps: StepCounter?
     private var beforeJump: [Control: Double] = [:]
 
     /// With ⇧ everything is four times as fine.
@@ -85,6 +87,7 @@ final class Controller {
             case .scrub: beginScrub(edge)
             case .arrowKeys: beginArrowKeys(edge)
             case .switchApps: beginSwitchingApps(edge)
+            case .tabs, .zoom, .undo: beginSteps(edge)
             default: beginLevel(edge)
             }
         case .moved(let edge, let fraction, let time):
@@ -94,6 +97,7 @@ final class Controller {
             case .changeTrack: changeTrack(edge, fraction)
             case .scrub, .arrowKeys: continueScrub(fraction * factor, time)
             case .switchApps: continueSelection(edge, fraction)
+            case .tabs, .zoom, .undo: continueSteps(edge, fraction * factor)
             default: moveLevel(edge, fraction * factor)
             }
         case .ended(let edge):
@@ -104,6 +108,7 @@ final class Controller {
             case .changeTrack: overlay.hide(after: 0.7)
             case .scrub, .arrowKeys: endScrub()
             case .switchApps: endSelection()
+            case .tabs, .zoom, .undo: overlay.hide(after: steps == nil ? 1.5 : 0.5)
             default: endLevel(edge)
             }
         }
@@ -251,6 +256,22 @@ final class Controller {
     private func showSelection(_ edge: Edge) {
         guard let s = selection else { return }
         overlay.show(OverlayContent(edge: edge, value: nil, title: s.titles[s.choice.index], icons: s.icons, selected: s.choice.index))
+    }
+
+    // MARK: Tabs, zoom, undo
+
+    private func beginSteps(_ edge: Edge) {
+        steps = Permissions.keys ? current.stepsPerSwipe.map { StepCounter(stepsPerSwipe: $0) } : nil
+        if steps == nil { showHint(edge, Permissions.keysMissing) }
+    }
+    private func continueSteps(_ edge: Edge, _ fraction: Double) {
+        guard let new = steps?.move(by: fraction), new != 0 else { return }
+        for _ in 0..<abs(new) { Keyboard.step(current, forward: new > 0) }
+        clicker.click()
+        let symbols: [Control: (String, String)] = [.tabs: ("arrow.right", "arrow.left"), .zoom: ("plus.magnifyingglass", "minus.magnifyingglass"), .undo: ("arrow.uturn.forward", "arrow.uturn.backward")]
+        let isForward = new > 0
+        overlay.show(OverlayContent(edge: edge, symbol: isForward ? symbols[current]!.0 : symbols[current]!.1, value: nil,
+                                    title: current != .undo ? current.name : isForward ? tr("Redo", "Wiederholen") : tr("Undo", "Rückgängig")))
     }
 
     // MARK: Changing tracks

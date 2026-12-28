@@ -36,6 +36,7 @@ enum SelfTest {
         await checkJump(c)
         checkOutput()
         await checkSwitchingApps(c)
+        await checkKeys(c)
         checkIntroduction()
         checkInstaller()
         await checkMedia(c)
@@ -81,6 +82,25 @@ enum SelfTest {
         let microphone = c.microphone.isMuted, level = c.microphone.read()
         let first = c.microphone.toggleMute(), second = c.microphone.toggleMute()
         check("mute microphone", microphone != nil && first == microphone.map { !$0 } && second == microphone && c.microphone.read() == level)
+    }
+
+    private static func checkKeys(_ c: Controller) async {
+        guard Permissions.keys, let trap = EventTrap() else { return print("open   tabs, zoom, undo (Accessibility is not allowed here)") }
+        defer { trap.stop(); c.mapping = .standard }
+        for (control, forward, back) in [(Control.tabs, (48, CGEventFlags.maskControl), (48, [.maskControl, .maskShift])),
+                                         (.zoom, (69, .maskCommand), (78, .maskCommand)),
+                                         (.undo, (Int(Keyboard.code(for: "z") ?? 0), [.maskCommand, .maskShift]), (Int(Keyboard.code(for: "z") ?? 0), .maskCommand))] as [(Control, (Int, CGEventFlags), (Int, CGEventFlags))] {
+            c.mapping[.bottom] = control
+            var ok = true, count = 0
+            for (way, expected) in [(0.5, forward), (-0.5, back)] {
+                trap.clear()
+                await FakeFingers.swipe(c, .bottom, way / Preferences.shared.speed.factor)
+                let relevant: CGEventFlags = [.maskCommand, .maskControl, .maskShift, .maskAlternate]
+                count = trap.keys.count
+                ok = ok && (3...Int(control.stepsPerSwipe! * 0.65)).contains(count) && trap.keys.allSatisfy { $0.code == expected.0 && $0.flags.intersection(relevant) == expected.1 }
+            }
+            check("\(control.rawValue): the right keys in both directions", ok, "\(count) steps")
+        }
     }
 
     private static func checkSwitchingApps(_ c: Controller) async {
