@@ -40,6 +40,7 @@ enum Snapshots {
                     m.next()
                 }
             }
+            write(CleaningMode.preview().frame(width: 720, height: 450), appearance, folder + "/cleaning-\(name).png")
         }
     }
     private static func write(_ view: some View, _ appearance: NSAppearance.Name, _ path: String) {

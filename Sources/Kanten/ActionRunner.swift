@@ -6,6 +6,7 @@ struct ActionRunner {
     let media: Media
     let volume: AudioLevel
     let microphone: AudioLevel
+    let cleaning: CleaningMode
 
     func run(_ action: Action) -> (symbol: String, text: String)? {
         switch action {
@@ -24,6 +25,9 @@ struct ActionRunner {
             return ("hifispeaker", new.name)
         case .lock: return SystemActions.lock() ? nil : failure(SystemActions.lockHint)
         case .displayOff: return SystemActions.turnDisplayOff() ? nil : failure(tr("The display could not be turned off", "Display lässt sich nicht ausschalten"))
+        case .clean:
+            cleaning.start()
+            return nil
         case .windowLeft, .windowRight, .windowFull: return SystemActions.moveWindow(action, name: action.name)
         case .missionControl: return open("/System/Applications/Mission Control.app")
         case .screenshot: return open("/System/Applications/Utilities/Screenshot.app")
@@ -55,6 +59,7 @@ extension Action {
         case .nextOutput: return tr("Next audio output", "Tonausgang wechseln")
         case .lock: return tr("Lock Mac", "Mac sperren")
         case .displayOff: return tr("Turn display off", "Display ausschalten")
+        case .clean: return tr("Clean trackpad", "Trackpad putzen")
         case .windowLeft: return tr("Window left half", "Fenster links")
         case .windowRight: return tr("Window right half", "Fenster rechts")
         case .windowFull: return tr("Window full size", "Fenster ganz groß")

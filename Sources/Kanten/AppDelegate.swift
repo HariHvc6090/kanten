@@ -143,6 +143,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
         menu.addItem(item(tr("Settings …", "Einstellungen …"), false, key: ",") { [weak self] in self?.settings.show() })
         menu.addItem(item(tr("Introduction …", "Einführung …"), false) { [weak self] in self?.showIntroduction() })
+        menu.addItem(item(tr("Clean trackpad", "Trackpad putzen"), false) { [weak self] in self?.controller?.cleaning.start() })
         menu.addItem(item(tr("Check for a new version", "Nach neuer Fassung sehen"), false) { NSWorkspace.shared.open(AppDelegate.homepage.appendingPathComponent("releases")) })
         menu.addItem(.separator())
         menu.addItem(item(tr("Quit", "Beenden"), false, key: "q") { NSApp.terminate(nil) })

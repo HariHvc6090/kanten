@@ -14,6 +14,7 @@ final class Controller {
     let clipboard = ClipboardHistory()
     let media = Media()
     let clicker = Clicker()
+    let cleaning = CleaningMode()
     private let overlay = Overlay()
     private let pointer = PointerLock()
     private let catcher = ClickCatcher()
@@ -69,7 +70,8 @@ final class Controller {
     private var scrub: Scrub?
 
     init() {
-        actions = ActionRunner(media: media, volume: volume, microphone: microphone)
+        actions = ActionRunner(media: media, volume: volume, microphone: microphone, cleaning: cleaning)
+        cleaning.changed = { [weak self] in self?.trackpad.isResting = $0 }
         trackpad.onSwipe = { [weak self] in self?.handle($0) }
         trackpad.onTap = { [weak self] in self?.handle($0) }
         trackpad.onDial = { [weak self] in self?.handle($0) }

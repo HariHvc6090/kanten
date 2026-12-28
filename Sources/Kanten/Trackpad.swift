@@ -10,6 +10,8 @@ final class Trackpad {
     var onSwipe: ((SwipeEvent) -> Void)?
     var onTap: ((TapRecognizer.Message) -> Void)?
     var onDial: ((DialEvent) -> Void)?
+    /// Cleaning mode: nothing counts.
+    var isResting = false { didSet { apply(); if isResting { cancel() } } }
     var mapping = Mapping.standard { didSet { apply() } }
     /// Sliders that can jump to a fixed value on a double tap.
     var canJump: (Control) -> Bool = { _ in false }
@@ -49,17 +51,18 @@ final class Trackpad {
     func apply() {
         let p = Preferences.shared
         geometry.edgeWidth = p.edgeWidth.mm
+        let isOn = p.isOn && !isResting
         lock.lock()
         swipes.geometry = geometry
-        swipes.allowed = p.isOn ? mapping.activeEdges : []
+        swipes.allowed = isOn ? mapping.activeEdges : []
         swipes.palms = p.palmGuard
         swipes.zone = p.startZone
         taps.palms = p.palmGuard
         taps.geometry = geometry
-        taps.active = p.isOn ? Set(mapping.activeCorners.map(Spot.corner)) : []
-        if p.isOn, p.edgeTap != .off { taps.active.formUnion(mapping.activeEdges.filter { canJump(mapping[$0]) }.map(Spot.edge)) }
+        taps.active = isOn ? Set(mapping.activeCorners.map(Spot.corner)) : []
+        if isOn, p.edgeTap != .off { taps.active.formUnion(mapping.activeEdges.filter { canJump(mapping[$0]) }.map(Spot.edge)) }
         dial.geometry = geometry
-        dial.isOn = p.isOn && mapping.isOn && p.dial != .off
+        dial.isOn = isOn && mapping.isOn && p.dial != .off
         dial.palms = p.palmGuard
         lock.unlock()
         if !p.isOn { cancel() }

@@ -22,11 +22,11 @@ public enum Corner: String, CaseIterable, Sendable {
 
 /// What a double tap in a corner triggers.
 public enum Action: Hashable, Sendable {
-    case nothing, playPause, nextTrack, previousTrack, mute, muteMicrophone, lock, displayOff, missionControl, screenshot, nextOutput, windowLeft, windowRight, windowFull
+    case nothing, playPause, nextTrack, previousTrack, mute, muteMicrophone, lock, displayOff, missionControl, screenshot, nextOutput, windowLeft, windowRight, windowFull, clean
     case shortcut(String)
     case app(String)
 
-    public static let simple: [Action] = [.nothing, .playPause, .nextTrack, .previousTrack, .mute, .muteMicrophone, .lock, .nextOutput, .displayOff, .missionControl, .screenshot, .windowLeft, .windowRight, .windowFull]
+    public static let simple: [Action] = [.nothing, .playPause, .nextTrack, .previousTrack, .mute, .muteMicrophone, .lock, .nextOutput, .displayOff, .missionControl, .screenshot, .clean, .windowLeft, .windowRight, .windowFull]
 
     public static let windows: [Action] = [.windowLeft, .windowRight, .windowFull]
 

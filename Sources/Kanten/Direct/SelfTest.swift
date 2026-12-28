@@ -40,6 +40,7 @@ enum SelfTest {
         await checkMute(c)
         await checkJump(c)
         await checkDial(c)
+        await checkCleaning(c)
         checkOutput()
         await checkSwitchingApps(c)
         await checkKeys(c)
@@ -272,6 +273,21 @@ enum SelfTest {
               String(format: "%.2f -> %.2f -> %.2f", start, there, back))
         Preferences.shared.edgeTap = before
         c.trackpad.apply()
+    }
+
+    private static func checkCleaning(_ c: Controller) async {
+        await FakeFingers.waitForQuiet()
+        let before = c.volume.read(), front = NSWorkspace.shared.frontmostApplication
+        c.mapping[.topRight] = .clean
+        await FakeFingers.doubleTap(c, .topRight)
+        let isOn = c.cleaning.isOn
+        await FakeFingers.swipe(c, .top, -0.2)
+        let rests = c.volume.read() == before
+        c.cleaning.stop()
+        c.mapping = .standard
+        try? await Task.sleep(for: .milliseconds(700))
+        await FakeFingers.swipe(c, .right, 0.05); await FakeFingers.swipe(c, .right, -0.05)
+        check("cleaning mode: edges rest, then everything as before", isOn && rests && !c.cleaning.isOn && NSApp.presentationOptions.isEmpty && NSWorkspace.shared.frontmostApplication == front)
     }
 
     private static func checkDial(_ c: Controller) async {
