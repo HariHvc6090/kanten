@@ -41,7 +41,7 @@ struct OverlayView: View {
                 HStack(spacing: 8) {
                     symbol
                     Text(content.title ?? "").font(type(13)).lineLimit(1).truncationMode(.tail).frame(maxWidth: 420).fixedSize()
-                    if let detail = content.detail { Text(detail).font(type(11)).opacity(0.6).padding(.leading, 8) }
+                    if let detail = content.detail { Text(detail).font(type(11)).lineLimit(1).fixedSize().opacity(0.6).padding(.leading, 8) }
                 }
                     .padding(.horizontal, 16).frame(height: 48)
             } else if content.isCard {

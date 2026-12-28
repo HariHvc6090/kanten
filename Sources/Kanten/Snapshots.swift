@@ -8,7 +8,6 @@ enum Snapshots {
     static func save(to folder: String) {
         let all: [(String, OverlayContent)] = [
             ("right", OverlayContent(edge: .right, symbol: "sun.max", value: 0.72)),
-            ("left", OverlayContent(edge: .left, symbol: "light.max", value: 0.35)),
             ("top", OverlayContent(edge: .top, symbol: "speaker.wave.3", value: 1)),
             ("bottom", OverlayContent(edge: .bottom, symbol: "play", value: 0.42,
                                       title: tr("A rather long title that no longer fits into the line", "Ein ziemlich langer Titel, der nicht mehr in die Zeile passt"),
@@ -17,6 +16,7 @@ enum Snapshots {
             ("apps", OverlayContent(edge: .bottom, value: nil, title: "Safari", icons: ["Mail", "Safari", "Music", "Calendar", "Notes"].map {
                 NSWorkspace.shared.icon(forFile: ["/System/Applications/\($0).app", "/Applications/\($0).app"].first(where: FileManager.default.fileExists) ?? "/")
             }, selected: 1)),
+            ("clipboard", OverlayContent(edge: .bottom, symbol: "doc.on.clipboard", value: nil, title: tr("Meet at 7 at the station", "Treffen um 7 am Bahnhof"), detail: "2 / 9")),
         ]
         let row = { (scheme: ColorScheme) in
             HStack(spacing: 0) { ForEach(all, id: \.0) { OverlayView(content: $0.1) } }
@@ -24,7 +24,11 @@ enum Snapshots {
         }
         let r = ImageRenderer(content: VStack(spacing: 0) { row(.light); row(.dark) })
         r.scale = 2
-        if let image = r.cgImage { write(NSBitmapImageRep(cgImage: image), folder + "/overlays.png") }
+        // App icons can be HDR, a picture for a website should not be.
+        if let image = r.cgImage, let plain = CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) {
+            plain.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+            if let done = plain.makeImage() { write(NSBitmapImageRep(cgImage: done), folder + "/overlays.png") }
+        }
 
         for (name, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
             write(SettingsView(model: SettingsModel()), appearance, folder + "/settings-\(name).png")
