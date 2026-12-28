@@ -24,6 +24,7 @@ struct ActionRunner {
             return ("hifispeaker", new.name)
         case .lock: return SystemActions.lock() ? nil : failure(SystemActions.lockHint)
         case .displayOff: return SystemActions.turnDisplayOff() ? nil : failure(tr("The display could not be turned off", "Display lässt sich nicht ausschalten"))
+        case .windowLeft, .windowRight, .windowFull: return SystemActions.moveWindow(action, name: action.name)
         case .missionControl: return open("/System/Applications/Mission Control.app")
         case .screenshot: return open("/System/Applications/Utilities/Screenshot.app")
         case .app(let path): return open(path)
@@ -54,6 +55,9 @@ extension Action {
         case .nextOutput: return tr("Next audio output", "Tonausgang wechseln")
         case .lock: return tr("Lock Mac", "Mac sperren")
         case .displayOff: return tr("Turn display off", "Display ausschalten")
+        case .windowLeft: return tr("Window left half", "Fenster links")
+        case .windowRight: return tr("Window right half", "Fenster rechts")
+        case .windowFull: return tr("Window full size", "Fenster ganz groß")
         case .missionControl: return "Mission Control"
         case .screenshot: return tr("Screenshot", "Bildschirmfoto")
         case .shortcut(let name): return name

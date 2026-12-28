@@ -38,6 +38,7 @@ enum SelfTest {
         await checkSwitchingApps(c)
         await checkKeys(c)
         await checkScrolling(c)
+        await checkWindows()
         checkIntroduction()
         checkInstaller()
         await checkMedia(c)
@@ -102,6 +103,30 @@ enum SelfTest {
             }
             check("\(control.rawValue): the right keys in both directions", ok, "\(count) steps")
         }
+    }
+
+    /// Moves a window of its own, not one somebody is working in.
+    private static func checkWindows() async {
+        guard Permissions.keys else { return print("open   moving windows (Accessibility is not allowed here)") }
+        let w = NSWindow(contentRect: NSRect(x: 200, y: 200, width: 500, height: 400), styleMask: [.titled, .resizable, .closable], backing: .buffered, defer: false)
+        w.isReleasedWhenClosed = false
+        w.title = "Kanten self-test"
+        NSApp.activate(ignoringOtherApps: true)
+        w.makeKeyAndOrderFront(nil)
+        defer { w.close() }
+        try? await Task.sleep(for: .milliseconds(500))
+        guard let screen = w.screen?.visibleFrame else { return check("moving windows", false, "no screen") }
+        let before = w.frame, tiler = WindowTiler(), me = NSRunningApplication.current
+        // Accessibility waits for our main thread, so ask from another one.
+        func put(_ place: WindowTiler.Place) async -> (WindowTiler.Answer, NSRect) {
+            let answer = await Task.detached { tiler.put(place, in: me) }.value
+            try? await Task.sleep(for: .milliseconds(300))
+            return (answer, w.frame)
+        }
+        let left = await put(.left), right = await put(.right), full = await put(.full), back = await put(.full)
+        check("window left, right, full and back", left.0 == .done && right.0 == .done && full.0 == .done && back.0 == .back
+            && abs(left.1.minX - screen.minX) < 3 && abs(left.1.width - screen.width / 2) < 3 && abs(right.1.maxX - screen.maxX) < 3 && abs(right.1.width - screen.width / 2) < 3
+            && abs(full.1.width - screen.width) < 3 && abs(full.1.height - screen.height) < 3 && back.1 == before, "\(left.0) \(right.0) \(full.0) \(back.0)")
     }
 
     private static func checkScrolling(_ c: Controller) async {

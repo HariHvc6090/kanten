@@ -20,11 +20,13 @@ public enum Corner: String, CaseIterable, Sendable {
 
 /// What a double tap in a corner triggers.
 public enum Action: Hashable, Sendable {
-    case nothing, playPause, nextTrack, previousTrack, mute, muteMicrophone, lock, displayOff, missionControl, screenshot, nextOutput
+    case nothing, playPause, nextTrack, previousTrack, mute, muteMicrophone, lock, displayOff, missionControl, screenshot, nextOutput, windowLeft, windowRight, windowFull
     case shortcut(String)
     case app(String)
 
-    public static let simple: [Action] = [.nothing, .playPause, .nextTrack, .previousTrack, .mute, .muteMicrophone, .lock, .nextOutput, .displayOff, .missionControl, .screenshot]
+    public static let simple: [Action] = [.nothing, .playPause, .nextTrack, .previousTrack, .mute, .muteMicrophone, .lock, .nextOutput, .displayOff, .missionControl, .screenshot, .windowLeft, .windowRight, .windowFull]
+
+    public static let windows: [Action] = [.windowLeft, .windowRight, .windowFull]
 
     /// For saving.
     public var stored: String {
@@ -87,7 +89,7 @@ public struct Mapping: Equatable, Sendable {
         set { corners[corner] = newValue }
     }
     public var activeEdges: Set<Edge> { isOn ? Set(Edge.allCases.filter { self[$0] != .off }) : [] }
-    public var pressesKeys: Bool { activeEdges.contains { self[$0].pressesKeys } }
+    public var pressesKeys: Bool { activeEdges.contains { self[$0].pressesKeys } || activeCorners.contains { Action.windows.contains(self[$0]) } }
     public var activeCorners: Set<Corner> { isOn ? Set(Corner.allCases.filter { self[$0] != .nothing }) : [] }
 
     /// Unassigned and explicitly “off” are the same thing.

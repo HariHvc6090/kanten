@@ -12,6 +12,17 @@ enum SystemActions {
         _ = unsafeBitCast(f, to: (@convention(c) () -> Int32).self)()
         return true
     }
+    private static let tiler = WindowTiler()
+    static func moveWindow(_ action: Action, name: String) -> (symbol: String, text: String)? {
+        guard Permissions.keys else { return ("exclamationmark.circle", Permissions.keysMissing) }
+        let place: WindowTiler.Place = action == .windowLeft ? .left : action == .windowRight ? .right : .full
+        switch tiler.put(place) {
+        case .done: return (action == .windowLeft ? "rectangle.lefthalf.filled" : action == .windowRight ? "rectangle.righthalf.filled" : "rectangle.fill", name)
+        case .back: return ("arrow.uturn.backward", tr("Window back", "Fenster zurück"))
+        case .noWindow: return ("exclamationmark.circle", tr("No window found", "Kein Fenster gefunden"))
+        case .refused: return ("exclamationmark.circle", tr("This window cannot be moved", "Dieses Fenster lässt sich nicht verschieben"))
+        }
+    }
     static func turnDisplayOff() -> Bool { start("/usr/bin/pmset", ["displaysleepnow"]) }
     static func runShortcut(_ name: String) -> Bool { start("/usr/bin/shortcuts", ["run", name]) }
 
