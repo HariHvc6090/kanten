@@ -42,8 +42,10 @@ final class AudioLevel: Adjustable {
     }
     func set(_ value: Double) {
         guard let id = device else { return }
+        // Up means people want to hear something. Down does not, so what is muted stays muted.
+        let staysMuted = muteSwitch(id) == true && value <= (read() ?? 0)
         setLevel(value, id)
-        if muteSwitch(id) != nil { setMute(value <= 0, id) }
+        if muteSwitch(id) != nil { setMute(value <= 0 || staysMuted, id) }
     }
     private func setLevel(_ value: Double, _ id: AudioObjectID) {
         var a = address(Self.mainVolume), v = Float32(value)

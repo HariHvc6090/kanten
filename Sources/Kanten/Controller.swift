@@ -174,8 +174,8 @@ final class Controller {
         switch current {
         case .keyboardLight: symbol = value == 0 ? "light.min" : "light.max"
         case .display: symbol = value < 0.5 ? "sun.min" : "sun.max"
-        case .microphone: symbol = value == 0 ? "mic.slash" : "mic"
-        default: symbol = value == 0 ? "speaker.slash" : value < 0.34 ? "speaker.wave.1" : value < 0.67 ? "speaker.wave.2" : "speaker.wave.3"
+        case .microphone: symbol = value == 0 || microphone.isMuted == true ? "mic.slash" : "mic"
+        default: symbol = value == 0 || volume.isMuted == true ? "speaker.slash" : value < 0.34 ? "speaker.wave.1" : value < 0.67 ? "speaker.wave.2" : "speaker.wave.3"
         }
         overlay.show(OverlayContent(edge: edge, symbol: symbol, value: value))
     }

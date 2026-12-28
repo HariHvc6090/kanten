@@ -67,6 +67,12 @@ enum SelfTest {
         let middle = c.volume.isMuted
         await FakeFingers.doubleTap(c, .topRight)
         check("top right corner: mute", before != nil && middle == before.map { !$0 } && c.volume.isMuted == before)
+        if before == false, let level = c.volume.read(), level > 0.1, c.volume.toggleMute() == true {
+            c.volume.set(level - 0.05)
+            let down = c.volume.isMuted
+            c.volume.set(level)
+            check("muted: down stays muted, up unmutes", down == true && c.volume.isMuted == false)
+        }
         let microphone = c.microphone.isMuted, level = c.microphone.read()
         let first = c.microphone.toggleMute(), second = c.microphone.toggleMute()
         check("mute microphone", microphone != nil && first == microphone.map { !$0 } && second == microphone && c.microphone.read() == level)
