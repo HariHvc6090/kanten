@@ -13,6 +13,8 @@ struct OverlayContent: Equatable {
     var trailing = ""
     /// Wide card with title and time, no matter on which edge.
     var isCard = false
+    /// Small print behind a message.
+    var detail: String?
     /// Instead of the symbol, to show which app is meant.
     var icon: NSImage?
     /// A row of icons to choose from.
@@ -36,7 +38,11 @@ struct OverlayView: View {
                 VStack(spacing: 8) { iconRow; Text(content.title ?? "").font(type(13)).lineLimit(1) }
                     .padding(16).frame(minWidth: 200)
             } else if content.value == nil {
-                HStack(spacing: 8) { symbol; Text(content.title ?? "").font(type(13)) }
+                HStack(spacing: 8) {
+                    symbol
+                    Text(content.title ?? "").font(type(13)).lineLimit(1).truncationMode(.tail).frame(maxWidth: 420).fixedSize()
+                    if let detail = content.detail { Text(detail).font(type(11)).opacity(0.6).padding(.leading, 8) }
+                }
                     .padding(.horizontal, 16).frame(height: 48)
             } else if content.isCard {
                 VStack(alignment: .leading, spacing: 8) {

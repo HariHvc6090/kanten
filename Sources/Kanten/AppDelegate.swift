@@ -95,6 +95,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // The introduction explains the setup for everywhere, so that one has to apply while it is open.
         controller?.mapping = prefs.mapping(for: introduction.isOpen ? nil : frontApp?.bundleIdentifier)
         statusItem?.button?.appearsDisabled = !prefs.isOn
+        // Nobody watches the clipboard unless an edge needs it.
+        controller?.clipboard.isOn = prefs.mappings.values.contains { $0.uses(.clipboard) }
     }
     private func findTrackpad() {
         hasTrackpad = controller?.trackpad.start() ?? false

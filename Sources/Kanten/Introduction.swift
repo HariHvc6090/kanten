@@ -224,6 +224,7 @@ struct IntroductionView: View {
         case .warmth: return tr("That makes the colors of the screen warmer, all the way down turns it off.", "Damit werden die Farben wärmer, ganz unten ist es aus.")
         case .scroll: return tr("That scrolls the page under the pointer.", "Damit scrollst du die Seite unter dem Mauszeiger.")
         case .undo: return tr("That takes back your last steps, or brings them back.", "Damit nimmst du deine letzten Schritte zurück oder holst sie wieder.")
+        case .clipboard: return tr("That goes through the last things you copied. Lift the finger to paste.", "Damit gehst du durch das zuletzt Kopierte. Beim Loslassen wird es eingefügt.")
         case .switchApps: return tr("That goes through your open apps. Lift the finger on the one you want.", "Damit gehst du durch deine offenen Programme. Heb den Finger beim gewünschten.")
         case .alertVolume: return tr("That makes notification sounds louder or quieter.", "Damit werden Warntöne und Hinweise lauter oder leiser.")
         case .changeTrack: return tr("That skips to the next or previous song, if one is playing.", "Damit springst du zum nächsten oder vorigen Lied, wenn gerade eins läuft.")

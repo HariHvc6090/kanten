@@ -80,6 +80,7 @@ extension Control {
         case .warmth: return tr("Display warmth", "Warmes Licht")
         case .scroll: return tr("Scroll", "Scrollen")
         case .undo: return tr("Undo / redo", "Rückgängig")
+        case .clipboard: return tr("Clipboard", "Zwischenablage")
         case .switchApps: return tr("Switch apps", "Programm wechseln")
         case .alertVolume: return tr("Alert volume", "Warntöne")
         case .display: return "Display"

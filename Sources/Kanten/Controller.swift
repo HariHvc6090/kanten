@@ -11,6 +11,7 @@ final class Controller {
     let alerts = AlertVolume()
     let warmth = Warmth()
     let appVolume = AppVolume()
+    let clipboard = ClipboardHistory()
     let media = Media()
     let clicker = Clicker()
     private let overlay = Overlay()
@@ -93,6 +94,7 @@ final class Controller {
             case .scrub: beginScrub(edge)
             case .arrowKeys: beginArrowKeys(edge)
             case .switchApps: beginSwitchingApps(edge)
+            case .clipboard: beginPasting(edge)
             case .tabs, .zoom, .undo: beginSteps(edge)
             case .scroll: beginScrolling(edge)
             default: beginLevel(edge)
@@ -103,7 +105,7 @@ final class Controller {
             case .off: break
             case .changeTrack: changeTrack(edge, fraction)
             case .scrub, .arrowKeys: continueScrub(fraction * factor, time)
-            case .switchApps: continueSelection(edge, fraction)
+            case .switchApps, .clipboard: continueSelection(edge, fraction)
             case .tabs, .zoom, .undo: continueSteps(edge, fraction * factor)
             case .scroll: continueScrolling(edge, fraction * factor)
             default: moveLevel(edge, fraction * factor)
@@ -115,7 +117,7 @@ final class Controller {
             case .off: break
             case .changeTrack: overlay.hide(after: 0.7)
             case .scrub, .arrowKeys: endScrub()
-            case .switchApps: endSelection()
+            case .switchApps, .clipboard: endSelection()
             case .tabs, .zoom, .undo: overlay.hide(after: steps == nil ? 1.5 : 0.5)
             case .scroll: overlay.hide(after: 1.5)
             default: endLevel(edge)
@@ -270,7 +272,28 @@ final class Controller {
     }
     private func showSelection(_ edge: Edge) {
         guard let s = selection else { return }
-        overlay.show(OverlayContent(edge: edge, value: nil, title: s.titles[s.choice.index], icons: s.icons, selected: s.choice.index))
+        let i = s.choice.index
+        if s.icons.isEmpty {
+            overlay.show(OverlayContent(edge: edge, symbol: i == 0 ? "xmark" : "doc.on.clipboard", value: nil, title: s.titles[i], detail: i == 0 ? nil : "\(i) / \(s.titles.count - 1)"))
+        } else {
+            overlay.show(OverlayContent(edge: edge, value: nil, title: s.titles[i], icons: s.icons, selected: i))
+        }
+    }
+    /// It starts at "nothing", so touching the edge by accident pastes nothing.
+    private func beginPasting(_ edge: Edge) {
+        clipboard.look()
+        let clips = clipboard.clips
+        guard !clips.isEmpty else {
+            return showHint(edge, clipboard.isAllowed ? tr("Nothing copied yet", "Noch nichts kopiert") : ClipboardHistory.hint)
+        }
+        selection = Selection(titles: [tr("Slide to choose", "Zum Auswählen wischen")] + clips.map(\.title), icons: [], choice: Choice(count: clips.count + 1)) { [weak self] i in
+            guard let self else { return }
+            clipboard.use(clips[i - 1])
+            if Permissions.keys { return Keyboard.press("v", with: .maskCommand) }
+            // Without the permission people press the keys themselves.
+            DispatchQueue.main.async { self.overlay.show(OverlayContent(edge: edge, symbol: "doc.on.clipboard", value: nil, title: tr("Ready, paste with ⌘V", "Bereit, einfügen mit ⌘V"))); self.overlay.hide(after: 1.5) }
+        }
+        showSelection(edge)
     }
 
     // MARK: Tabs, zoom, undo

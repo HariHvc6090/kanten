@@ -46,6 +46,7 @@ enum SelfTest {
         await checkWindows()
         checkMonitors()
         await checkAppVolume(c)
+        await checkClipboard()
         checkIntroduction()
         checkInstaller()
         await checkMedia(c)
@@ -110,6 +111,32 @@ enum SelfTest {
             }
             check("\(control.rawValue): the right keys in both directions", ok, "\(count) steps")
         }
+    }
+
+    /// On a clipboard of its own, the real one stays as it is.
+    private static func checkClipboard() async {
+        let board = NSPasteboard(name: .init("kanten.selftest")), history = ClipboardHistory(board: board)
+        defer { board.releaseGlobally() }
+        func copy(_ text: String, extra: String? = nil) {
+            board.clearContents()
+            board.setString(text, forType: .string)
+            if let extra { board.setString("", forType: .init(extra)) }
+            history.look()
+        }
+        copy("one")
+        guard history.isAllowed else { return print("open   clipboard (macOS does not allow it here)") }
+        copy("two\nlines"); copy("secret", extra: "org.nspasteboard.ConcealedType"); copy("one")
+        let kept = history.clips.map(\.title)
+        if let last = history.clips.last { history.use(last) }
+        let restored = board.string(forType: .string)
+        for i in 0..<30 { copy("number \(i)") }
+        check("clipboard: order, no passwords, back again", kept == ["one", "two"] && restored == "two\nlines" && history.clips.count == ClipboardHistory.limit && !history.clips.contains { $0.title == "secret" })
+
+        guard Permissions.keys, let trap = EventTrap() else { return print("open   pasting (Accessibility is not allowed here)") }
+        Keyboard.press("v", with: .maskCommand)
+        try? await Task.sleep(for: .milliseconds(200))
+        check("paste presses ⌘V", trap.keys.count == 1 && trap.keys[0].code == Int(Keyboard.code(for: "v") ?? 0) && trap.keys[0].flags.contains(.maskCommand))
+        trap.stop()
     }
 
     private static func checkAppVolume(_ c: Controller) async {

@@ -3,7 +3,7 @@ import Foundation
 /// What an edge controls.
 public enum Control: String, CaseIterable, Sendable {
     case scrub, arrowKeys, changeTrack, volume, microphone, display, keyboardLight, off
-    case alertVolume, switchApps, tabs, zoom, undo, scroll, warmth, appVolume
+    case alertVolume, switchApps, tabs, zoom, undo, scroll, warmth, appVolume, clipboard
 
     /// Works with shortcuts of the app in front, step by step.
     public var stepsPerSwipe: Double? { [.tabs: 10, .zoom: 10, .undo: 16][self] }
@@ -89,6 +89,7 @@ public struct Mapping: Equatable, Sendable {
         set { corners[corner] = newValue }
     }
     public var activeEdges: Set<Edge> { isOn ? Set(Edge.allCases.filter { self[$0] != .off }) : [] }
+    public func uses(_ control: Control) -> Bool { activeEdges.contains { self[$0] == control } }
     public var pressesKeys: Bool { activeEdges.contains { self[$0].pressesKeys } || activeCorners.contains { Action.windows.contains(self[$0]) } }
     public var activeCorners: Set<Corner> { isOn ? Set(Corner.allCases.filter { self[$0] != .nothing }) : [] }
 
