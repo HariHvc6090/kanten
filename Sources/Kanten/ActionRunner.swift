@@ -72,6 +72,7 @@ extension Control {
         case .microphone: return tr("Microphone", "Mikrofon")
         case .tabs: return tr("Switch tabs", "Tab wechseln")
         case .zoom: return "Zoom"
+        case .scroll: return tr("Scroll", "Scrollen")
         case .undo: return tr("Undo / redo", "Rückgängig")
         case .switchApps: return tr("Switch apps", "Programm wechseln")
         case .alertVolume: return tr("Alert volume", "Warntöne")

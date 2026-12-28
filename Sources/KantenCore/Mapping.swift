@@ -3,12 +3,12 @@ import Foundation
 /// What an edge controls.
 public enum Control: String, CaseIterable, Sendable {
     case scrub, arrowKeys, changeTrack, volume, microphone, display, keyboardLight, off
-    case alertVolume, switchApps, tabs, zoom, undo
+    case alertVolume, switchApps, tabs, zoom, undo, scroll
 
     /// Works with shortcuts of the app in front, step by step.
     public var stepsPerSwipe: Double? { [.tabs: 10, .zoom: 10, .undo: 16][self] }
     /// macOS only lets this through with the permission "Accessibility".
-    public var pressesKeys: Bool { stepsPerSwipe != nil }
+    public var pressesKeys: Bool { stepsPerSwipe != nil || self == .scroll }
 }
 
 /// The four corners of the trackpad.

@@ -38,6 +38,7 @@ final class Controller {
     private var selection: Selection?
     /// Tabs, zoom and undo. `nil` if the permission is missing.
     private var steps: StepCounter?
+    private var scroller: Scroller?
     private var beforeJump: [Control: Double] = [:]
 
     /// With ⇧ everything is four times as fine.
@@ -88,6 +89,7 @@ final class Controller {
             case .arrowKeys: beginArrowKeys(edge)
             case .switchApps: beginSwitchingApps(edge)
             case .tabs, .zoom, .undo: beginSteps(edge)
+            case .scroll: beginScrolling(edge)
             default: beginLevel(edge)
             }
         case .moved(let edge, let fraction, let time):
@@ -98,6 +100,7 @@ final class Controller {
             case .scrub, .arrowKeys: continueScrub(fraction * factor, time)
             case .switchApps: continueSelection(edge, fraction)
             case .tabs, .zoom, .undo: continueSteps(edge, fraction * factor)
+            case .scroll: continueScrolling(edge, fraction * factor)
             default: moveLevel(edge, fraction * factor)
             }
         case .ended(let edge):
@@ -109,6 +112,7 @@ final class Controller {
             case .scrub, .arrowKeys: endScrub()
             case .switchApps: endSelection()
             case .tabs, .zoom, .undo: overlay.hide(after: steps == nil ? 1.5 : 0.5)
+            case .scroll: overlay.hide(after: 1.5)
             default: endLevel(edge)
             }
         }
@@ -272,6 +276,20 @@ final class Controller {
         let isForward = new > 0
         overlay.show(OverlayContent(edge: edge, symbol: isForward ? symbols[current]!.0 : symbols[current]!.1, value: nil,
                                     title: current != .undo ? current.name : isForward ? tr("Redo", "Wiederholen") : tr("Undo", "Rückgängig")))
+    }
+
+    // MARK: Scrolling
+
+    private func beginScrolling(_ edge: Edge) {
+        scroller = Permissions.keys ? Scroller() : nil
+        detent = Detent(value: 0)
+        if scroller == nil { showHint(edge, Permissions.keysMissing) }
+    }
+    private func continueScrolling(_ edge: Edge, _ fraction: Double) {
+        guard scroller != nil else { return }
+        scroller!.move(by: fraction, isHorizontal: edge.isHorizontal)
+        way += fraction
+        if detent.reached(way) { clicker.click() }
     }
 
     // MARK: Changing tracks

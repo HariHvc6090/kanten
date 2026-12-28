@@ -37,6 +37,7 @@ enum SelfTest {
         checkOutput()
         await checkSwitchingApps(c)
         await checkKeys(c)
+        await checkScrolling(c)
         checkIntroduction()
         checkInstaller()
         await checkMedia(c)
@@ -101,6 +102,19 @@ enum SelfTest {
             }
             check("\(control.rawValue): the right keys in both directions", ok, "\(count) steps")
         }
+    }
+
+    private static func checkScrolling(_ c: Controller) async {
+        guard Permissions.keys, let trap = EventTrap() else { return print("open   scrolling (Accessibility is not allowed here)") }
+        defer { trap.stop(); c.mapping = .standard }
+        c.mapping[.right] = .scroll; c.mapping[.bottom] = .scroll
+        let way = 0.4 / Preferences.shared.speed.factor
+        await FakeFingers.swipe(c, .right, -way)
+        let down = trap.scrolled
+        trap.clear()
+        await FakeFingers.swipe(c, .bottom, way)
+        let right = trap.scrolled
+        check("scroll down and to the right", down.y < -700 && down.x == 0 && right.x < -700 && right.y == 0, "\(Int(down.y)), \(Int(right.x))")
     }
 
     private static func checkSwitchingApps(_ c: Controller) async {
