@@ -39,6 +39,7 @@ enum SelfTest {
         await checkKeys(c)
         await checkScrolling(c)
         await checkWindows()
+        checkMonitors()
         checkIntroduction()
         checkInstaller()
         await checkMedia(c)
@@ -105,25 +106,48 @@ enum SelfTest {
         }
     }
 
-    /// Moves a window of its own, not one somebody is working in.
+    private static func checkMonitors() {
+        var ids = [CGDirectDisplayID](repeating: 0, count: 16), n: UInt32 = 0
+        CGGetOnlineDisplayList(16, &ids, &n)
+        let external = ids.prefix(Int(n)).filter { CGDisplayIsBuiltin($0) == 0 }
+        guard !external.isEmpty else { return print("open   external monitors (none is connected)") }
+        for id in external {
+            guard let monitor = ExternalDisplay.find(id), let before = monitor.read() else { print("open   monitor \(id) does not answer over DDC/CI"); continue }
+            monitor.set(before > 0.5 ? before - 0.2 : before + 0.2)
+            usleep(400_000)
+            let middle = ExternalDisplay.find(id)?.ask() ?? -1
+            monitor.set(before)
+            usleep(400_000)
+            check("external monitor \(id)", abs(middle - before) > 0.15 && abs((monitor.ask() ?? -1) - before) < 0.02, String(format: "%.2f -> %.2f", before, middle))
+        }
+    }
+
+    /// `Kanten --testwindow`: a window the self-test may move, in a process of its own.
+    static func showTestWindow() {
+        let w = NSWindow(contentRect: NSRect(x: 200, y: 200, width: 500, height: 400), styleMask: [.titled, .resizable, .closable], backing: .buffered, defer: false)
+        w.title = "Kanten self-test"
+        app.setActivationPolicy(.regular)
+        w.makeKeyAndOrderFront(nil)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 20) { exit(0) }
+        withExtendedLifetime(w) { app.run() }
+    }
     private static func checkWindows() async {
         guard Permissions.keys else { return print("open   moving windows (Accessibility is not allowed here)") }
-        let w = NSWindow(contentRect: NSRect(x: 200, y: 200, width: 500, height: 400), styleMask: [.titled, .resizable, .closable], backing: .buffered, defer: false)
-        w.isReleasedWhenClosed = false
-        w.title = "Kanten self-test"
-        NSApp.activate(ignoringOtherApps: true)
-        w.makeKeyAndOrderFront(nil)
-        defer { w.close() }
-        try? await Task.sleep(for: .milliseconds(500))
-        guard let screen = w.screen?.visibleFrame else { return check("moving windows", false, "no screen") }
-        let before = w.frame, tiler = WindowTiler(), me = NSRunningApplication.current
-        // Accessibility waits for our main thread, so ask from another one.
-        func put(_ place: WindowTiler.Place) async -> (WindowTiler.Answer, NSRect) {
-            let answer = await Task.detached { tiler.put(place, in: me) }.value
-            try? await Task.sleep(for: .milliseconds(300))
-            return (answer, w.frame)
+        let other = Process()
+        other.executableURL = Bundle.main.executableURL
+        other.arguments = ["--testwindow"]
+        guard (try? other.run()) != nil else { return check("moving windows", false, "no test window") }
+        defer { other.terminate() }
+        var window: AXUIElement?, running: NSRunningApplication?
+        for _ in 0..<20 where window == nil {
+            try? await Task.sleep(for: .milliseconds(250))
+            running = NSRunningApplication(processIdentifier: other.processIdentifier)
+            window = running.flatMap(WindowTiler.window)
         }
-        let left = await put(.left), right = await put(.right), full = await put(.full), back = await put(.full)
+        guard let window, let running, let before = WindowTiler.frame(of: window), let screen = NSScreen.main?.visibleFrame else { return check("moving windows", false, "no test window") }
+        let tiler = WindowTiler()
+        func put(_ place: WindowTiler.Place) -> (WindowTiler.Answer, CGRect) { (tiler.put(place, in: running), WindowTiler.frame(of: window) ?? .zero) }
+        let left = put(.left), right = put(.right), full = put(.full), back = put(.full)
         check("window left, right, full and back", left.0 == .done && right.0 == .done && full.0 == .done && back.0 == .back
             && abs(left.1.minX - screen.minX) < 3 && abs(left.1.width - screen.width / 2) < 3 && abs(right.1.maxX - screen.maxX) < 3 && abs(right.1.width - screen.width / 2) < 3
             && abs(full.1.width - screen.width) < 3 && abs(full.1.height - screen.height) < 3 && back.1 == before, "\(left.0) \(right.0) \(full.0) \(back.0)")

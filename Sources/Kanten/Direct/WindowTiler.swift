@@ -48,7 +48,10 @@ final class WindowTiler {
         AXUIElementSetMessagingTimeout(element, 0.5)  // an app that hangs must not take Kanten with it
         var window: AnyObject?
         for name in [kAXFocusedWindowAttribute, kAXMainWindowAttribute] where AXUIElementCopyAttributeValue(element, name as CFString, &window) == .success {
-            if let window, CFGetTypeID(window) == AXUIElementGetTypeID() { return (window as! AXUIElement) }
+            guard let window, CFGetTypeID(window) == AXUIElementGetTypeID() else { continue }
+            let found = window as! AXUIElement
+            AXUIElementSetMessagingTimeout(found, 0.5)
+            return found
         }
         return nil
     }
