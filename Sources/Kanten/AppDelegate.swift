@@ -20,6 +20,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func applicationDidFinishLaunching(_ n: Notification) {
+        // Two of them, e.g. an old version and the new one, would move everything twice.
+        for other in NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "") where other != .current { other.terminate() }
         let c = Controller(), prefs = Preferences.shared
         controller = c
         settings.model.tryClick = { [weak c] in c?.clicker.click($0) }
@@ -44,6 +46,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } else if !AppDelegate.isInApplications, prefs.keptOutside != AppDelegate.copy {
             showIntroduction(onlyInstall: true)
         }
+        // macOS ties the login item to the copy that ran last. If that was one from a download, nothing would start next time.
+        if AppDelegate.isInApplications, SMAppService.mainApp.status == .enabled { try? SMAppService.mainApp.register() }
         let center = NSWorkspace.shared.notificationCenter
         center.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] n in
             guard let app = n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication, app != .current else { return }
