@@ -86,6 +86,8 @@ final class Preferences {
     var startZone: StartZone { get { read("startZone", .whole) } set { write(newValue.rawValue, "startZone") } }
     var palmGuard: PalmGuard { get { read("palmGuard", .normal) } set { write(newValue.rawValue, "palmGuard") } }
     var edgeTap: EdgeTap { get { read("edgeTap", .off) } set { write(newValue.rawValue, "edgeTap") } }
+    /// What the dial moves after a diagonal swipe out of a corner.
+    var dial: Control { get { read("dial", .off) } set { write(newValue.rawValue, "dial") } }
     var speed: Speed { get { read("speed", .normal) } set { write(newValue.rawValue, "speed") } }
     var holdKey: HoldKey { get { read("holdKey", .none) } set { write(newValue.rawValue, "holdKey") } }
     /// Copy of the app that people want to keep outside of Applications, so Kanten asks only once.

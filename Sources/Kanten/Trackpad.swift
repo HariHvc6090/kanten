@@ -9,6 +9,7 @@ final class Trackpad {
     /// Always arrives on the main thread.
     var onSwipe: ((SwipeEvent) -> Void)?
     var onTap: ((TapRecognizer.Message) -> Void)?
+    var onDial: ((DialEvent) -> Void)?
     var mapping = Mapping.standard { didSet { apply() } }
     /// Sliders that can jump to a fixed value on a double tap.
     var canJump: (Control) -> Bool = { _ in false }
@@ -17,6 +18,8 @@ final class Trackpad {
     private let lock = NSLock()
     private var swipes = SwipeRecognizer(geometry: .init(width: 130, height: 80))
     private var taps = TapRecognizer(geometry: .init(width: 130, height: 80))
+    private var dial = DialRecognizer(geometry: .init(width: 130, height: 80))
+    private var dialClock: Timer?
     private var lastFrame = 0.0
     private var watchdog: Timer?
 
@@ -55,6 +58,9 @@ final class Trackpad {
         taps.geometry = geometry
         taps.active = p.isOn ? Set(mapping.activeCorners.map(Spot.corner)) : []
         if p.isOn, p.edgeTap != .off { taps.active.formUnion(mapping.activeEdges.filter { canJump(mapping[$0]) }.map(Spot.edge)) }
+        dial.geometry = geometry
+        dial.isOn = p.isOn && mapping.isOn && p.dial != .off
+        dial.palms = p.palmGuard
         lock.unlock()
         if !p.isOn { cancel() }
     }
@@ -62,10 +68,15 @@ final class Trackpad {
     /// The self-test feeds its fingers in here as well.
     func process(_ fingers: [Finger], time: Double) {
         lock.lock()
-        let event = swipes.process(fingers, time: time, mayBegin: Trackpad.handsAreFree)
-        let tap = taps.process(fingers, time: time, mayBegin: Trackpad.handsAreFree)
-        lastFrame = ProcessInfo.processInfo.systemUptime
+        let now = ProcessInfo.processInfo.systemUptime
+        let turn = dial.process(fingers, time: now, mayBegin: Trackpad.handsAreFree)
+        // As long as it is a dial, edges and corners see no finger.
+        let others = dial.isActive ? [] : fingers
+        let event = swipes.process(others, time: time, mayBegin: Trackpad.handsAreFree)
+        let tap = taps.process(others, time: time, mayBegin: Trackpad.handsAreFree)
+        lastFrame = now
         lock.unlock()
+        if let turn { DispatchQueue.main.async { [self] in report(turn) } }
         if let tap { DispatchQueue.main.async { [self] in onTap?(tap) } }
         guard let event else { return }
         DispatchQueue.main.async { [self] in
@@ -86,6 +97,20 @@ final class Trackpad {
             && Preferences.shared.holdKey.isSatisfied
     }
 
+    private func report(_ event: DialEvent) {
+        dialClock?.invalidate()
+        if event != .ended {
+            dialClock = Timer.scheduledTimer(withTimeInterval: 0.3, repeats: true) { [weak self] _ in
+                guard let self else { return }
+                lock.lock()
+                let end = dial.expire(ProcessInfo.processInfo.systemUptime)
+                lock.unlock()
+                if let end { report(end) }
+            }
+        }
+        onDial?(event)
+    }
+
     /// If the data stops in the middle of a swipe (e.g. sleep), the pointer is released anyway.
     private func watch() {
         watchdog?.invalidate()
@@ -100,8 +125,9 @@ final class Trackpad {
 
     private func cancel() {
         lock.lock()
-        let event = swipes.cancel()
+        let event = swipes.cancel(), turn = dial.cancel()
         lock.unlock()
+        if let turn { report(turn) }
         watchdog?.invalidate()
         if let event { onSwipe?(event) }
     }

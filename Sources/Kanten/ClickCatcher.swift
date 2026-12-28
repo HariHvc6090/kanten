@@ -29,11 +29,11 @@ final class ClickCatcher {
         window.contentView = Surface()
     }
 
-    func place() {
+    func place(for seconds: Double = 0.7) {
         let m = NSEvent.mouseLocation
         window.setFrameOrigin(NSPoint(x: m.x - 12, y: m.y - 12))
         window.orderFrontRegardless()
-        remove(after: 0.7)
+        remove(after: seconds)
     }
     func remove(after seconds: Double = 0) {
         removal?.cancel()

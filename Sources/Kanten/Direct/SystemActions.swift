@@ -4,6 +4,7 @@ import KantenCore
 /// What the corners trigger on the Mac itself.
 enum SystemActions {
     static let controls = Control.allCases.filter { $0 != .arrowKeys }
+    static let dials = Control.dials.filter(controls.contains)
     static let actions = Action.simple
     static var lockHint: String { tr("This Mac cannot be locked from here", "Sperren geht auf diesem Mac nicht") }
 

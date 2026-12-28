@@ -72,6 +72,7 @@ final class Controller {
         actions = ActionRunner(media: media, volume: volume, microphone: microphone)
         trackpad.onSwipe = { [weak self] in self?.handle($0) }
         trackpad.onTap = { [weak self] in self?.handle($0) }
+        trackpad.onDial = { [weak self] in self?.handle($0) }
         trackpad.canJump = { [weak self] in self?.level(for: $0) != nil }
     }
 
@@ -87,41 +88,77 @@ final class Controller {
             Log.write("began \(edge.rawValue) \(current.rawValue)")
             pointer.lock()
             clicker.click()
-            way = 0
-            hasChangedTrack = false
-            switch current {
-            case .off, .changeTrack: break
-            case .scrub: beginScrub(edge)
-            case .arrowKeys: beginArrowKeys(edge)
-            case .switchApps: beginSwitchingApps(edge)
-            case .clipboard: beginPasting(edge)
-            case .tabs, .zoom, .undo: beginSteps(edge)
-            case .scroll: beginScrolling(edge)
-            default: beginLevel(edge)
-            }
+            begin(edge)
         case .moved(let edge, let fraction, let time):
             pointer.putBack()
-            switch current {
-            case .off: break
-            case .changeTrack: changeTrack(edge, fraction)
-            case .scrub, .arrowKeys: continueScrub(fraction * factor, time)
-            case .switchApps, .clipboard: continueSelection(edge, fraction)
-            case .tabs, .zoom, .undo: continueSteps(edge, fraction * factor)
-            case .scroll: continueScrolling(edge, fraction * factor)
-            default: moveLevel(edge, fraction * factor)
-            }
+            move(edge, fraction, time)
         case .ended(let edge):
             pointer.unlock()
             if current != .off { onUse(.edge(edge)) }
-            switch current {
-            case .off: break
-            case .changeTrack: overlay.hide(after: 0.7)
-            case .scrub, .arrowKeys: endScrub()
-            case .switchApps, .clipboard: endSelection()
-            case .tabs, .zoom, .undo: overlay.hide(after: steps == nil ? 1.5 : 0.5)
-            case .scroll: overlay.hide(after: 1.5)
-            default: endLevel(edge)
-            }
+            end(edge)
+        }
+    }
+    private func begin(_ edge: Edge) {
+        way = 0
+        hasChangedTrack = false
+        switch current {
+        case .off, .changeTrack: break
+        case .scrub: beginScrub(edge)
+        case .arrowKeys: beginArrowKeys(edge)
+        case .switchApps: beginSwitchingApps(edge)
+        case .clipboard: beginPasting(edge)
+        case .tabs, .zoom, .undo: beginSteps(edge)
+        case .scroll: beginScrolling(edge)
+        default: beginLevel(edge)
+        }
+    }
+    private func move(_ edge: Edge, _ fraction: Double, _ time: Double) {
+        switch current {
+        case .off: break
+        case .changeTrack: changeTrack(edge, fraction)
+        case .scrub, .arrowKeys: continueScrub(fraction * factor, time)
+        case .switchApps, .clipboard: continueSelection(edge, fraction)
+        case .tabs, .zoom, .undo: continueSteps(edge, fraction * factor)
+        case .scroll: continueScrolling(edge, fraction * factor)
+        default: moveLevel(edge, fraction * factor)
+        }
+    }
+    private func end(_ edge: Edge) {
+        switch current {
+        case .off: break
+        case .changeTrack: overlay.hide(after: 0.7)
+        case .scrub, .arrowKeys: endScrub()
+        case .switchApps, .clipboard: endSelection()
+        case .tabs, .zoom, .undo: overlay.hide(after: steps == nil ? 1.5 : 0.5)
+        case .scroll: overlay.hide(after: 1.5)
+        default: endLevel(edge)
+        }
+    }
+
+    // MARK: Dial
+
+    func handle(_ event: DialEvent) {
+        // Scrolling has its place at the side, everything else shows up at the bottom.
+        let edge: Edge = Preferences.shared.dial == .scroll ? .right : .bottom
+        switch event {
+        case .began:
+            current = Preferences.shared.dial
+            Log.write("dial \(current.rawValue)")
+            pointer.remember()
+            pointer.lock()
+            catcher.place(for: 60)
+            clicker.clickAtEnd()
+            overlay.show(OverlayContent(edge: edge, symbol: "dial.medium", value: nil, title: current.name, detail: tr("circle with one finger", "mit einem Finger kreisen")))
+            begin(edge)
+        case .turned(let fraction, let time):
+            pointer.putBack()
+            // Clockwise is further down in the document.
+            move(edge, current == .scroll ? -fraction : fraction, time)
+        case .ended:
+            catcher.remove()
+            pointer.unlock()
+            end(edge)
+            if current == .scroll { overlay.hide(after: 0) }
         }
     }
 

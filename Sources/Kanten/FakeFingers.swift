@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 import KantenCore
 
 /// Artificial fingers for the tests.
@@ -28,6 +29,19 @@ enum FakeFingers {
         }
         c.trackpad.process([], time: 1)
         try? await Task.sleep(for: .milliseconds(350))
+    }
+    /// Diagonally out of the bottom left corner, then in circles. Clockwise is positive.
+    static func dial(_ c: Controller, turns: Double) async {
+        await waitForQuiet()
+        func show(_ f: Finger?) async { c.trackpad.process(f.map { [$0] } ?? [], time: ProcessInfo.processInfo.systemUptime); try? await Task.sleep(for: .milliseconds(8)) }
+        for i in 0...16 { await show(Finger(id: 1, x: 0.02 + Double(i) / 100, y: 0.03 + Double(i) * 1.6 / 100)) }
+        await show(nil)
+        let steps = Int(abs(turns) * 70)
+        for i in 0...steps {
+            let angle = -Double(i) / Double(steps) * turns * 2 * .pi
+            await show(Finger(id: 2, x: 0.5 + 0.11 * cos(angle), y: 0.5 + 0.18 * sin(angle)))
+        }
+        await show(nil)
     }
     static func doubleTap(_ c: Controller, _ corner: Corner) async {
         await doubleTap(c, Finger(id: 1, x: corner.isLeft ? 0.03 : 0.97, y: corner.isTop ? 0.95 : 0.05))

@@ -23,7 +23,7 @@ final class SettingsModel: ObservableObject {
         guard !target.isEmpty, let s = Mapping.suggestion(for: target, basedOn: prefs.mapping(for: nil)), s != mapping else { return nil }
         return s
     }
-    var lacksPermission: Bool { !Permissions.keys && prefs.mappings.values.contains(where: \.pressesKeys) }
+    var lacksPermission: Bool { !Permissions.keys && (prefs.dial.pressesKeys || prefs.mappings.values.contains(where: \.pressesKeys)) }
     var apps: [String] { prefs.mappings.keys.filter { !$0.isEmpty }.sorted { SettingsModel.name($0) < SettingsModel.name($1) } }
 
     func binding<T>(_ path: ReferenceWritableKeyPath<Preferences, T>) -> Binding<T> {
@@ -190,6 +190,7 @@ struct SettingsView: View {
             GridRow { Text(tr("Edge", "Rand")); picker(model.binding(\.edgeWidth), EdgeWidth.allCases) { $0.name } }
             GridRow { Text(tr("Start", "Beginn")); picker(model.binding(\.startZone), StartZone.allCases) { $0.name } }
             GridRow { Text(tr("Double tap", "Doppeltipp")); picker(model.binding(\.edgeTap), EdgeTap.allCases) { $0.name } }
+            GridRow { Text(tr("Dial", "Drehrad")); picker(model.binding(\.dial), SystemActions.dials) { $0.name } }
             GridRow { Text(tr("Palm guard", "Handballen")); picker(model.binding(\.palmGuard), PalmGuard.allCases) { $0.name } }
             GridRow { Text(tr("Reacts", "Reagiert")); picker(model.binding(\.holdKey), HoldKey.allCases) { $0.name } }
             GridRow { Text(tr("Language", "Sprache")); picker(model.binding(\.language), Language.allCases) { $0.name } }

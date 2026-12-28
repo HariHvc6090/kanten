@@ -5,6 +5,8 @@ public enum Control: String, CaseIterable, Sendable {
     case scrub, arrowKeys, changeTrack, volume, microphone, display, keyboardLight, off
     case alertVolume, switchApps, tabs, zoom, undo, scroll, warmth, appVolume, clipboard
 
+    /// What makes sense on a dial.
+    public static let dials: [Control] = [.off, .volume, .display, .scrub, .arrowKeys, .zoom, .undo, .tabs, .scroll]
     /// Works with shortcuts of the app in front, step by step.
     public var stepsPerSwipe: Double? { [.tabs: 10, .zoom: 10, .undo: 16][self] }
     /// macOS only lets this through with the permission "Accessibility".

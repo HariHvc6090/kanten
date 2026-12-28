@@ -39,6 +39,7 @@ enum SelfTest {
         c.mapping = .standard
         await checkMute(c)
         await checkJump(c)
+        await checkDial(c)
         checkOutput()
         await checkSwitchingApps(c)
         await checkKeys(c)
@@ -271,6 +272,23 @@ enum SelfTest {
               String(format: "%.2f -> %.2f -> %.2f", start, there, back))
         Preferences.shared.edgeTap = before
         c.trackpad.apply()
+    }
+
+    private static func checkDial(_ c: Controller) async {
+        let before = Preferences.shared.dial
+        guard let start = c.display.read() else { return check("dial", false) }
+        Preferences.shared.dial = .display
+        c.trackpad.apply()
+        let sign = start > 0.5 ? -1.0 : 1
+        await FakeFingers.dial(c, turns: sign * 0.6 / Preferences.shared.speed.factor)
+        let turned = c.display.read() ?? start
+        try? await Task.sleep(for: .seconds(DialRecognizer.patience + 0.6))
+        await FakeFingers.swipe(c, .right, sign * 0.1)  // an edge again
+        let after = c.display.read() ?? start
+        c.display.set(start)
+        Preferences.shared.dial = before
+        c.trackpad.apply()
+        check("dial: circles, then back to normal", (turned - start) * sign > 0.2 && (after - turned) * sign > 0.03, String(format: "%.2f -> %.2f -> %.2f", start, turned, after))
     }
 
     private static func checkIntroduction() {
