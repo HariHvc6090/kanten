@@ -17,6 +17,14 @@ enum EdgeWidth: String, CaseIterable {
     var mm: Double { [.narrow: 5, .normal: 7, .wide: 10][self]! }
     var name: String { [.narrow: tr("Narrow", "Schmal"), .normal: "Normal", .wide: tr("Wide", "Breit")][self]! + ", \(Int(mm)) mm" }
 }
+extension StartZone {
+    var name: String {
+        [.whole: tr("Anywhere", "Überall"), .middle: tr("Only the middle", "Nur in der Mitte"), .lowerQuarter: tr("Sides: lower quarter", "Seiten: unteres Viertel")][self]!
+    }
+}
+extension PalmGuard {
+    var name: String { [.relaxed: tr("Relaxed", "Locker"), .normal: "Normal", .strong: tr("Strict", "Streng")][self]! }
+}
 enum ClickSpacing: String, CaseIterable {
     case one, five, ten
     var fraction: Double { [.one: 0.01, .five: 0.05, .ten: 0.1][self]! }
@@ -67,6 +75,8 @@ final class Preferences {
     var clickStrength: Clicker.Strength { get { read("clickStrength", .strong) } set { write(newValue.rawValue, "clickStrength") } }
     var clickSpacing: ClickSpacing { get { read("clickSpacing", .five) } set { write(newValue.rawValue, "clickSpacing") } }
     var edgeWidth: EdgeWidth { get { read("edgeWidth", .normal) } set { write(newValue.rawValue, "edgeWidth") } }
+    var startZone: StartZone { get { read("startZone", .whole) } set { write(newValue.rawValue, "startZone") } }
+    var palmGuard: PalmGuard { get { read("palmGuard", .normal) } set { write(newValue.rawValue, "palmGuard") } }
     var speed: Speed { get { read("speed", .normal) } set { write(newValue.rawValue, "speed") } }
     var holdKey: HoldKey { get { read("holdKey", .none) } set { write(newValue.rawValue, "holdKey") } }
     /// Copy of the app that people want to keep outside of Applications, so Kanten asks only once.

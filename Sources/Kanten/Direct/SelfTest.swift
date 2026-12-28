@@ -138,6 +138,7 @@ enum SelfTest {
             check("setting: \(name)", ok && p[keyPath: path] == before)
         }
         choice("clicks", \.clickStrength); choice("spacing", \.clickSpacing); choice("edge width", \.edgeWidth)
+        choice("start", \.startZone); choice("palm guard", \.palmGuard)
         choice("speed", \.speed); choice("hold key", \.holdKey); choice("language", \.language)
         var own = Mapping.standard
         own[.left] = .volume; own.isOn = false

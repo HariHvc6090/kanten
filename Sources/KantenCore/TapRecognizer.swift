@@ -17,6 +17,7 @@ public struct TapRecognizer: Sendable {
 
     public var geometry: SwipeRecognizer.Geometry
     public var active: Set<Corner>
+    public var palms = PalmGuard.normal
     private var down: (finger: Finger, time: Double, corner: Corner)?
     private var first: (corner: Corner, time: Double)?
     private var isBlocked = false
@@ -45,7 +46,7 @@ public struct TapRecognizer: Sendable {
             if fingers.count == 1, f.id == d.finger.id, way <= Self.wobble, time - d.time <= Self.maxDuration { return nil }
             return block(report: true)
         }
-        guard fingers.count == 1, fingers[0].size <= SwipeRecognizer.palmSize, let corner = corner(of: fingers[0]),
+        guard fingers.count == 1, !palms.isPalm(fingers[0]), let corner = corner(of: fingers[0]),
               active.contains(corner), mayBegin() else {
             return block(report: first != nil)
         }

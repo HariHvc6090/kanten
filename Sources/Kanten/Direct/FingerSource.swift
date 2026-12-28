@@ -63,7 +63,7 @@ final class FingerSource {
         list = nil
     }
 
-    /// Layout of a finger (96 bytes): number @16, state @20, x @32, y @36, long axis in mm @60.
+    /// Layout of a finger (96 bytes): number @16, state @20, x @32, y @36, long and short axis in mm @60 and @64.
     private func frame(_ raw: UnsafeRawPointer?, _ count: Int, _ time: Double) {
         var fingers: [Finger] = []
         if let raw, count > 0, count <= 16 {
@@ -73,9 +73,9 @@ final class FingerSource {
                 guard state == 3 || state == 4 else { continue }  // real contact only, no hovering
                 let x = f.load(fromByteOffset: 32, as: Float.self), y = f.load(fromByteOffset: 36, as: Float.self)
                 guard x.isFinite, y.isFinite, (0...1).contains(x), (0...1).contains(y) else { continue }
-                let axis = f.load(fromByteOffset: 60, as: Float.self)
+                let long = f.load(fromByteOffset: 60, as: Float.self), short = f.load(fromByteOffset: 64, as: Float.self)
                 fingers.append(Finger(id: Int(f.load(fromByteOffset: 16, as: Int32.self)), x: Double(x), y: Double(y),
-                                      size: axis.isFinite ? Double(axis) : 0))
+                                      size: long.isFinite ? Double(long) : 0, width: short.isFinite ? Double(short) : 0))
             }
         }
         onFingers?(fingers, time)

@@ -47,6 +47,9 @@ final class Trackpad {
         lock.lock()
         swipes.geometry = geometry
         swipes.allowed = p.isOn ? mapping.activeEdges : []
+        swipes.palms = p.palmGuard
+        swipes.zone = p.startZone
+        taps.palms = p.palmGuard
         taps.geometry = geometry
         taps.active = p.isOn ? mapping.activeCorners : []
         lock.unlock()
@@ -75,7 +78,7 @@ final class Trackpad {
     /// Not while typing (palms), not with the mouse button down (something is being dragged),
     /// and if set, only while a key is held.
     private static func handsAreFree() -> Bool {
-        CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown) > 0.35
+        CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown) > Preferences.shared.palmGuard.typingPause
             && !CGEventSource.buttonState(.combinedSessionState, button: .left)
             && Preferences.shared.holdKey.isSatisfied
     }

@@ -15,9 +15,11 @@ public struct Finger: Equatable, Sendable {
     public var y: Double
     /// Length of the contact area in mm, 0 = unknown.
     public var size: Double
+    /// Its short side in mm, 0 = unknown.
+    public var width: Double
 
-    public init(id: Int, x: Double, y: Double, size: Double = 0) {
-        self.id = id; self.x = x; self.y = y; self.size = size
+    public init(id: Int, x: Double, y: Double, size: Double = 0, width: Double = 0) {
+        self.id = id; self.x = x; self.y = y; self.size = size; self.width = width
     }
 }
 
@@ -54,8 +56,6 @@ public struct SwipeRecognizer: Sendable {
     static let usableLength = 0.82
     /// How much longer than wide the movement has to be.
     static let straightness = 2.0
-    /// Larger contact areas are palms.
-    static let palmSize = 22.0
 
     private enum State: Equatable, Sendable {
         case idle
@@ -67,6 +67,8 @@ public struct SwipeRecognizer: Sendable {
 
     public var geometry: Geometry
     public var allowed: Set<Edge>
+    public var palms = PalmGuard.normal
+    public var zone = StartZone.whole
     private var state: State = .idle
 
     public init(geometry: Geometry, allowed: Set<Edge> = Set(Edge.allCases)) {
@@ -91,11 +93,11 @@ public struct SwipeRecognizer: Sendable {
             return nil
 
         case .idle:
-            guard fingers.count == 1, let start = fingers.first, start.size <= Self.palmSize else {
+            guard fingers.count == 1, let start = fingers.first, !palms.isPalm(start) else {
                 state = .blocked
                 return nil
             }
-            let edges = Edge.allCases.filter { allowed.contains($0) && distance(start, to: $0) <= geometry.edgeWidth }
+            let edges = Edge.allCases.filter { allowed.contains($0) && distance(start, to: $0) <= geometry.edgeWidth && zone.contains(start, on: $0) }
             guard !edges.isEmpty, mayBegin() else {
                 state = .blocked
                 return nil
@@ -104,7 +106,7 @@ public struct SwipeRecognizer: Sendable {
             return .touched
 
         case .waiting(let start, let edges):
-            guard fingers.count == 1, let now = fingers.first, now.id == start.id, now.size <= Self.palmSize else {
+            guard fingers.count == 1, let now = fingers.first, now.id == start.id, !palms.isPalm(now) else {
                 state = .blocked
                 return nil
             }
@@ -124,8 +126,8 @@ public struct SwipeRecognizer: Sendable {
             return .began(edge)
 
         case .active(let edge, let last):
-            // A second finger means: normal scrolling or zooming.
-            guard fingers.count == 1, let now = fingers.first, now.id == last.id else {
+            // A second finger means: normal scrolling or zooming. And sometimes a finger turns out to be a palm.
+            guard fingers.count == 1, let now = fingers.first, now.id == last.id, !palms.isPalm(now, isSliding: true) else {
                 state = .blocked
                 return .ended(edge)
             }

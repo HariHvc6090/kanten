@@ -6,12 +6,14 @@ final class SwipeRecognizerTests: XCTestCase {
 
     /// Plays a path in mm and collects all events.
     func swipe(_ from: (Double, Double), _ to: (Double, Double), steps: Int = 60, lift: Bool = true,
-               allowed: Set<Edge> = Set(Edge.allCases), size: Double = 9, mayBegin: Bool = true) -> [SwipeEvent] {
+               allowed: Set<Edge> = Set(Edge.allCases), size: Double = 9, width: Double = 0, palms: PalmGuard = .normal, zone: StartZone = .whole,
+               mayBegin: Bool = true) -> [SwipeEvent] {
         var r = SwipeRecognizer(geometry: geometry, allowed: allowed)
+        r.palms = palms; r.zone = zone
         var all: [SwipeEvent] = []
         for i in 0...steps {
             let t = Double(i) / Double(steps)
-            let f = Finger(id: 1, x: (from.0 + (to.0 - from.0) * t) / 130, y: (from.1 + (to.1 - from.1) * t) / 80, size: size)
+            let f = Finger(id: 1, x: (from.0 + (to.0 - from.0) * t) / 130, y: (from.1 + (to.1 - from.1) * t) / 80, size: size, width: width)
             if let e = r.process([f], time: t, mayBegin: { mayBegin }) { all.append(e) }
         }
         if lift, let e = r.process([], time: 2) { all.append(e) }
@@ -59,6 +61,31 @@ final class SwipeRecognizerTests: XCTestCase {
     }
     func testDisabledEdge() { XCTAssertTrue(swipe((30, 3), (100, 3), allowed: [.top]).isEmpty) }
     func testPalm() { XCTAssertTrue(swipe((30, 3), (100, 3), size: 30).isEmpty) }
+    func testFlatThumbDependsOnTheGuard() {
+        for (guardian, works) in [(PalmGuard.relaxed, true), (.normal, true), (.strong, false)] {
+            XCTAssertEqual(edge(swipe((30, 3), (100, 3), size: 17, palms: guardian)) != nil, works, "\(guardian)")
+        }
+    }
+    func testLongAndNarrowIsTheEdgeOfAHand() {
+        XCTAssertNil(edge(swipe((3, 20), (3, 60), size: 16, width: 6)))
+        XCTAssertNotNil(edge(swipe((3, 20), (3, 60), size: 16, width: 10)), "thumb")
+        XCTAssertNotNil(edge(swipe((3, 20), (3, 60), size: 16, width: 6, palms: .relaxed)))
+    }
+    func testFingerThatBecomesAPalmEndsTheSwipe() {
+        var r = SwipeRecognizer(geometry: geometry)
+        for i in 0..<20 { _ = r.process([Finger(id: 1, x: 0.3 + Double(i) / 100, y: 0.03, size: 9)], time: Double(i)) }
+        XCTAssertEqual(r.activeEdge, .bottom)
+        XCTAssertNotEqual(r.process([Finger(id: 1, x: 0.51, y: 0.03, size: 21)], time: 21), .ended(.bottom), "a little flatter is fine")
+        XCTAssertEqual(r.process([Finger(id: 1, x: 0.52, y: 0.03, size: 28)], time: 22), .ended(.bottom))
+        XCTAssertNil(r.process([Finger(id: 1, x: 0.6, y: 0.03, size: 9)], time: 23), "blocked until everything is lifted")
+    }
+    func testStartZones() {
+        XCTAssertEqual(edge(swipe((60, 3), (100, 3), zone: .middle)), .bottom)
+        XCTAssertNil(edge(swipe((10, 3), (100, 3), zone: .middle)))
+        XCTAssertEqual(edge(swipe((3, 15), (3, 60), zone: .lowerQuarter)), .left)
+        XCTAssertNil(edge(swipe((3, 40), (3, 70), zone: .lowerQuarter)))
+        XCTAssertEqual(edge(swipe((30, 77), (100, 77), zone: .lowerQuarter)), .top, "only limits the sides")
+    }
     func testBlockedAfterTyping() { XCTAssertTrue(swipe((30, 3), (100, 3), mayBegin: false).isEmpty) }
 
     func testTwoFingersAreNormalScrolling() {

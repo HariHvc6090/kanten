@@ -163,6 +163,8 @@ struct SettingsView: View {
             }
             GridRow { Text(tr("Speed", "Tempo")); picker(model.binding(\.speed), Speed.allCases) { $0.name } }
             GridRow { Text(tr("Edge", "Rand")); picker(model.binding(\.edgeWidth), EdgeWidth.allCases) { $0.name } }
+            GridRow { Text(tr("Start", "Beginn")); picker(model.binding(\.startZone), StartZone.allCases) { $0.name } }
+            GridRow { Text(tr("Palm guard", "Handballen")); picker(model.binding(\.palmGuard), PalmGuard.allCases) { $0.name } }
             GridRow { Text(tr("Reacts", "Reagiert")); picker(model.binding(\.holdKey), HoldKey.allCases) { $0.name } }
             GridRow { Text(tr("Language", "Sprache")); picker(model.binding(\.language), Language.allCases) { $0.name } }
         }
