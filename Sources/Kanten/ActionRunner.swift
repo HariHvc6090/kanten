@@ -19,6 +19,9 @@ struct ActionRunner {
         case .muteMicrophone:
             guard let muted = microphone.toggleMute() else { return failure(microphone.hint) }
             return muted ? ("mic.slash", tr("Microphone off", "Mikrofon aus")) : ("mic", tr("Microphone on", "Mikrofon an"))
+        case .nextOutput:
+            guard let new = AudioOutput.next() else { return failure(tr("No other audio output connected", "Kein anderer Tonausgang verbunden")) }
+            return ("hifispeaker", new.name)
         case .lock: return SystemActions.lock() ? nil : failure(SystemActions.lockHint)
         case .displayOff: return SystemActions.turnDisplayOff() ? nil : failure(tr("The display could not be turned off", "Display lässt sich nicht ausschalten"))
         case .missionControl: return open("/System/Applications/Mission Control.app")
@@ -48,6 +51,7 @@ extension Action {
         case .previousTrack: return tr("Previous track", "Voriger Titel")
         case .mute: return tr("Mute sound", "Ton aus / an")
         case .muteMicrophone: return tr("Mute microphone", "Mikrofon aus / an")
+        case .nextOutput: return tr("Next audio output", "Tonausgang wechseln")
         case .lock: return tr("Lock Mac", "Mac sperren")
         case .displayOff: return tr("Turn display off", "Display ausschalten")
         case .missionControl: return "Mission Control"

@@ -32,6 +32,7 @@ enum SelfTest {
         c.mapping = .standard
         await checkMute(c)
         await checkJump(c)
+        checkOutput()
         checkIntroduction()
         checkInstaller()
         await checkMedia(c)
@@ -77,6 +78,16 @@ enum SelfTest {
         let microphone = c.microphone.isMuted, level = c.microphone.read()
         let first = c.microphone.toggleMute(), second = c.microphone.toggleMute()
         check("mute microphone", microphone != nil && first == microphone.map { !$0 } && second == microphone && c.microphone.read() == level)
+    }
+
+    private static func checkOutput() {
+        guard let before = AudioOutput.current else { return check("audio output", false) }
+        // With virtual devices, so there is something to switch to.
+        let all = AudioOutput.devices(withVirtual: true)
+        guard all.count > 1 else { return print("open   switching the audio output (only one device)") }
+        let new = AudioOutput.next(in: all), now = AudioOutput.current
+        let back = AudioOutput.use(before)
+        check("switch the audio output and back", new != nil && now == new?.id && now != before && back && AudioOutput.current == before, "\(all.count) devices")
     }
 
     /// Uses the display, so nothing gets louder.

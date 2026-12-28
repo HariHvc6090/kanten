@@ -14,11 +14,11 @@ public enum Corner: String, CaseIterable, Sendable {
 
 /// What a double tap in a corner triggers.
 public enum Action: Hashable, Sendable {
-    case nothing, playPause, nextTrack, previousTrack, mute, muteMicrophone, lock, displayOff, missionControl, screenshot
+    case nothing, playPause, nextTrack, previousTrack, mute, muteMicrophone, lock, displayOff, missionControl, screenshot, nextOutput
     case shortcut(String)
     case app(String)
 
-    public static let simple: [Action] = [.nothing, .playPause, .nextTrack, .previousTrack, .mute, .muteMicrophone, .lock, .displayOff, .missionControl, .screenshot]
+    public static let simple: [Action] = [.nothing, .playPause, .nextTrack, .previousTrack, .mute, .muteMicrophone, .lock, .nextOutput, .displayOff, .missionControl, .screenshot]
 
     /// For saving.
     public var stored: String {
