@@ -3,7 +3,7 @@ import Foundation
 /// What an edge controls.
 public enum Control: String, CaseIterable, Sendable {
     case scrub, arrowKeys, changeTrack, volume, microphone, display, keyboardLight, off
-    case alertVolume
+    case alertVolume, switchApps
 }
 
 /// The four corners of the trackpad.

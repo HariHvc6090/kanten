@@ -218,6 +218,7 @@ struct IntroductionView: View {
         case .display: return tr("That makes the screen brighter or darker.", "Damit wird der Bildschirm heller oder dunkler.")
         case .keyboardLight: return tr("That makes the keys glow brighter or darker.", "Damit leuchten die Tasten heller oder dunkler.")
         case .microphone: return tr("That makes your microphone more or less sensitive.", "Damit wird dein Mikrofon empfindlicher oder leiser.")
+        case .switchApps: return tr("That goes through your open apps. Lift the finger on the one you want.", "Damit gehst du durch deine offenen Programme. Heb den Finger beim gewünschten.")
         case .alertVolume: return tr("That makes notification sounds louder or quieter.", "Damit werden Warntöne und Hinweise lauter oder leiser.")
         case .changeTrack: return tr("That skips to the next or previous song, if one is playing.", "Damit springst du zum nächsten oder vorigen Lied, wenn gerade eins läuft.")
         case .scrub, .arrowKeys: return tr("That moves you forward or back in a song or video, if one is playing.", "Damit springst du in einem Lied oder Video vor oder zurück, wenn gerade eins läuft.")

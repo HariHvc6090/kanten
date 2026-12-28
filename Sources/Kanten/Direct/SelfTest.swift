@@ -35,6 +35,7 @@ enum SelfTest {
         await checkMute(c)
         await checkJump(c)
         checkOutput()
+        await checkSwitchingApps(c)
         checkIntroduction()
         checkInstaller()
         await checkMedia(c)
@@ -80,6 +81,20 @@ enum SelfTest {
         let microphone = c.microphone.isMuted, level = c.microphone.read()
         let first = c.microphone.toggleMute(), second = c.microphone.toggleMute()
         check("mute microphone", microphone != nil && first == microphone.map { !$0 } && second == microphone && c.microphone.read() == level)
+    }
+
+    private static func checkSwitchingApps(_ c: Controller) async {
+        let apps = c.recentApps.all, front = NSWorkspace.shared.frontmostApplication
+        guard apps.count > 1, let front, apps[0] == front else { return print("open   switching apps (only one app is open)") }
+        c.mapping[.bottom] = .switchApps
+        await FakeFingers.swipe(c, .bottom, 0.12 / Preferences.shared.speed.factor)
+        try? await Task.sleep(for: .seconds(1))
+        let there = NSWorkspace.shared.frontmostApplication
+        await FakeFingers.swipe(c, .bottom, -0.12 / Preferences.shared.speed.factor)
+        try? await Task.sleep(for: .seconds(1))
+        let back = NSWorkspace.shared.frontmostApplication
+        c.mapping = .standard
+        check("switch to the last app and back", there != front && back == front, "\(apps.count) apps")
     }
 
     private static func checkOutput() {

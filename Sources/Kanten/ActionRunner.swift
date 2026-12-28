@@ -70,6 +70,7 @@ extension Control {
         case .changeTrack: return tr("Change track", "Titel wechseln")
         case .volume: return tr("Volume", "Lautstärke")
         case .microphone: return tr("Microphone", "Mikrofon")
+        case .switchApps: return tr("Switch apps", "Programm wechseln")
         case .alertVolume: return tr("Alert volume", "Warntöne")
         case .display: return "Display"
         case .keyboardLight: return tr("Keyboard light", "Tastaturlicht")

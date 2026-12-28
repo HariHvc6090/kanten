@@ -27,6 +27,15 @@ final class Controller {
     private var detent = Detent(value: 0)
     private var way = 0.0
     private var hasChangedTrack = false
+    let recentApps = RecentApps()
+    /// Something to choose from while sliding. Lifting the finger takes it.
+    private struct Selection {
+        let titles: [String]
+        let icons: [NSImage]
+        var choice: Choice
+        let take: (Int) -> Void
+    }
+    private var selection: Selection?
     private var beforeJump: [Control: Double] = [:]
 
     /// With ⇧ everything is four times as fine.
@@ -75,6 +84,7 @@ final class Controller {
             case .off, .changeTrack: break
             case .scrub: beginScrub(edge)
             case .arrowKeys: beginArrowKeys(edge)
+            case .switchApps: beginSwitchingApps(edge)
             default: beginLevel(edge)
             }
         case .moved(let edge, let fraction, let time):
@@ -83,6 +93,7 @@ final class Controller {
             case .off: break
             case .changeTrack: changeTrack(edge, fraction)
             case .scrub, .arrowKeys: continueScrub(fraction * factor, time)
+            case .switchApps: continueSelection(edge, fraction)
             default: moveLevel(edge, fraction * factor)
             }
         case .ended(let edge):
@@ -92,6 +103,7 @@ final class Controller {
             case .off: break
             case .changeTrack: overlay.hide(after: 0.7)
             case .scrub, .arrowKeys: endScrub()
+            case .switchApps: endSelection()
             default: endLevel(edge)
             }
         }
@@ -213,6 +225,32 @@ final class Controller {
         default: symbol = value == 0 || volume.isMuted == true ? "speaker.slash" : value < 0.34 ? "speaker.wave.1" : value < 0.67 ? "speaker.wave.2" : "speaker.wave.3"
         }
         overlay.show(OverlayContent(edge: edge, symbol: symbol, value: value))
+    }
+
+    // MARK: Choosing
+
+    private func beginSwitchingApps(_ edge: Edge) {
+        let apps = recentApps.all
+        guard apps.count > 1 else { return showHint(edge, tr("No other app is open", "Kein anderes Programm offen")) }
+        selection = Selection(titles: apps.map { $0.localizedName ?? "" }, icons: apps.map { $0.icon ?? NSImage() }, choice: Choice(count: apps.count)) {
+            RecentApps.activate(apps[$0])
+        }
+        showSelection(edge)
+    }
+    private func continueSelection(_ edge: Edge, _ fraction: Double) {
+        guard selection?.choice.move(by: fraction * Preferences.shared.speed.factor) == true else { return }
+        clicker.click()
+        showSelection(edge)
+    }
+    /// The first entry is where it started, so nothing happens there.
+    private func endSelection() {
+        if let s = selection, s.choice.index > 0 { s.take(s.choice.index) }
+        overlay.hide(after: selection == nil ? 1.5 : 0.3)
+        selection = nil
+    }
+    private func showSelection(_ edge: Edge) {
+        guard let s = selection else { return }
+        overlay.show(OverlayContent(edge: edge, value: nil, title: s.titles[s.choice.index], icons: s.icons, selected: s.choice.index))
     }
 
     // MARK: Changing tracks

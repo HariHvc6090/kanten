@@ -13,6 +13,9 @@ struct OverlayContent: Equatable {
     var trailing = ""
     /// Wide card with title and time, no matter on which edge.
     var isCard = false
+    /// A row of icons to choose from.
+    var icons: [NSImage] = []
+    var selected = 0
 }
 
 /// Small overlay at the screen edge that matches the trackpad edge.
@@ -27,7 +30,10 @@ struct OverlayView: View {
 
     var body: some View {
         Group {
-            if content.value == nil {
+            if !content.icons.isEmpty {
+                VStack(spacing: 8) { iconRow; Text(content.title ?? "").font(type(13)).lineLimit(1) }
+                    .padding(16).frame(minWidth: 200)
+            } else if content.value == nil {
                 HStack(spacing: 8) { symbol; Text(content.title ?? "").font(type(13)) }
                     .padding(.horizontal, 16).frame(height: 48)
             } else if content.isCard {
@@ -57,6 +63,17 @@ struct OverlayView: View {
     }
 
     private func type(_ size: CGFloat) -> Font { .system(size: size, weight: .light, design: .monospaced) }
+    /// Nine at most, the selected one in the middle if possible.
+    private var iconRow: some View {
+        let shown = 9, first = max(0, min(content.selected - shown / 2, content.icons.count - shown))
+        return HStack(spacing: 4) {
+            ForEach(Array(content.icons.enumerated().dropFirst(first).prefix(shown)), id: \.offset) { i, icon in
+                Image(nsImage: icon).resizable().frame(width: 36, height: 36).padding(6)
+                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(ink.opacity(i == content.selected ? 0.9 : 0), lineWidth: 1))
+                    .opacity(i == content.selected ? 1 : 0.55)
+            }
+        }
+    }
     private var symbol: some View {
         Image(systemName: content.symbol).font(.system(size: 16, weight: .light)).frame(width: 24, height: 20)
     }
@@ -113,6 +130,7 @@ final class Overlay {
         case .right: place.x = area.maxX - size.width; offset.x = 8
         }
         let isNew = !window.isVisible || restingPlace != place
+        let hasNewSize = window.isVisible && window.frame.size != size
         restingPlace = place
         if isNew {
             // Slides in from the matching edge, with "Reduce motion" it only fades in.
@@ -120,7 +138,7 @@ final class Overlay {
             window.setFrame(NSRect(origin: NSPoint(x: place.x + offset.x, y: place.y + offset.y), size: size), display: true)
             window.orderFrontRegardless()
         }
-        if isNew || window.alphaValue < 1 {
+        if isNew || hasNewSize || window.alphaValue < 1 {
             fade(to: 1, frame: NSRect(origin: place, size: size))
         }
     }

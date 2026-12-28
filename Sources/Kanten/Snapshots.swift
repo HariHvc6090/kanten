@@ -14,6 +14,9 @@ enum Snapshots {
                                       title: tr("A rather long title that no longer fits into the line", "Ein ziemlich langer Titel, der nicht mehr in die Zeile passt"),
                                       leading: "1:02:05", trailing: "2:27:40", isCard: true)),
             ("corner", OverlayContent(edge: .top, symbol: "mic.slash", value: nil, title: tr("Microphone off", "Mikrofon aus"))),
+            ("apps", OverlayContent(edge: .bottom, value: nil, title: "Safari", icons: ["Mail", "Safari", "Music", "Calendar", "Notes"].map {
+                NSWorkspace.shared.icon(forFile: ["/System/Applications/\($0).app", "/Applications/\($0).app"].first(where: FileManager.default.fileExists) ?? "/")
+            }, selected: 1)),
         ]
         let row = { (scheme: ColorScheme) in
             HStack(spacing: 0) { ForEach(all, id: \.0) { OverlayView(content: $0.1) } }
