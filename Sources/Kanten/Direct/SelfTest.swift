@@ -31,6 +31,8 @@ enum SelfTest {
         }
         c.mapping = .standard
         await checkMute(c)
+        checkIntroduction()
+        checkInstaller()
         await checkMedia(c)
         for (name, path) in [("Mission Control", "/System/Applications/Mission Control.app"), ("Screenshot", "/System/Applications/Utilities/Screenshot.app")] {
             check("\(name) exists", FileManager.default.fileExists(atPath: path))
@@ -48,12 +50,14 @@ enum SelfTest {
         // Turn the volume down if possible. If it is low already, only a little bit up.
         let isVolume = control == .volume, direction = before > (isVolume ? 0.1 : 0.5) ? -1.0 : 1.0
         let way = (isVolume && direction > 0 ? 0.13 : 0.35) / Preferences.shared.speed.factor
+        var used: Tour.Step?
+        c.onUse = { used = $0 }
         await FakeFingers.swipe(c, edge, direction * way)
         let middle = slider.read() ?? -1
         await FakeFingers.swipe(c, edge, -direction * way)
         let after = slider.read() ?? -1
         slider.set(before)
-        check(name, (middle - before) * direction > (direction < 0 ? min(0.2, before * 0.8) : 0.05) && abs(after - before) < 0.12,
+        check(name, used == .edge(edge) && (middle - before) * direction > (direction < 0 ? min(0.2, before * 0.8) : 0.05) && abs(after - before) < 0.12,
               String(format: "%.2f -> %.2f -> %.2f", before, middle, after))
     }
 
@@ -66,6 +70,48 @@ enum SelfTest {
         let microphone = c.microphone.isMuted, level = c.microphone.read()
         let first = c.microphone.toggleMute(), second = c.microphone.toggleMute()
         check("mute microphone", microphone != nil && first == microphone.map { !$0 } && second == microphone && c.microphone.read() == level)
+    }
+
+    private static func checkIntroduction() {
+        let m = IntroductionModel(settings: SettingsModel(), isInstalled: true)
+        var closed = false
+        m.close = { closed = true }
+        let first = m.page == .welcome
+        m.didUse(.edge(.top))  // does not count before the page for trying out
+        m.next()
+        let ignored = m.tour.done.isEmpty
+        m.tour.steps.forEach(m.didUse)
+        let tried = m.tour.isFinished && m.justDone == m.tour.steps.last
+        m.next(); let asks = m.page == .login
+        m.next(); let ends = m.page == .done && !m.canGoBack
+        m.next()
+        check("introduction from start to end", first && ignored && tried && asks && ends && closed && !m.hasAnsweredLogin)
+        check("introduction outside of Applications", IntroductionModel(settings: SettingsModel(), isInstalled: false).pages == [.install, .welcome, .tryOut, .done]
+            && IntroductionModel(settings: SettingsModel(), isInstalled: false, onlyInstall: true).pages == [.install])
+    }
+
+    /// Installs into a temporary folder, twice, from a copy that is marked like a download.
+    private static func checkInstaller() {
+        let files = FileManager.default, root = files.temporaryDirectory.appendingPathComponent("kanten-selftest-\(UUID().uuidString)")
+        defer { try? files.removeItem(at: root) }
+        let download = root.appendingPathComponent("Download/Kanten.app"), folder = root.appendingPathComponent("Applications")
+        func isMarked(_ url: URL) -> Bool { getxattr(url.path, "com.apple.quarantine", nil, 0, 0, 0) >= 0 }
+        do {
+            for f in [download.deletingLastPathComponent(), folder] { try files.createDirectory(at: f, withIntermediateDirectories: true) }
+            try files.copyItem(at: Bundle.main.bundleURL, to: download)
+            let binary = "Contents/MacOS/Kanten", mark = "0181;00000000;Test;"
+            for url in [download, download.appendingPathComponent(binary)] { setxattr(url.path, "com.apple.quarantine", mark, mark.utf8.count, 0, 0) }
+            var ok = isMarked(download)
+            for _ in 1...2 {
+                let place = try Installer.install(download, into: folder)
+                var code: SecStaticCode?
+                SecStaticCodeCreateWithPath(place as CFURL, [], &code)
+                ok = ok && place.path == folder.path + "/Kanten.app" && !isMarked(place) && !isMarked(place.appendingPathComponent(binary))
+                    && code.map { SecStaticCodeCheckValidity($0, SecCSFlags(rawValue: kSecCSStrictValidate), nil) } == errSecSuccess
+            }
+            let left = try files.contentsOfDirectory(atPath: folder.path)
+            check("puts itself into a folder, also over an old version", ok && left == ["Kanten.app"], left == ["Kanten.app"] ? "" : "\(left)")
+        } catch { check("puts itself into a folder", false, "\(error)") }
     }
 
     private static func checkMedia(_ c: Controller) async {

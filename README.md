@@ -11,6 +11,8 @@
 2. Open Kanten. Your Mac says it could not verify the app: click **Done**.
 3. Go to **System Settings → Privacy & Security**, scroll to the bottom and click **Open Anyway** next to Kanten. You only do this once.
 
+A short introduction then lets you try every edge and asks whether Kanten should start by itself from now on.
+
 The warning appears because the app is not notarized by Apple. If you would rather not trust a download, build it yourself (see below).
 
 You need a MacBook with macOS 14 or later, Apple silicon or Intel.
@@ -30,7 +32,10 @@ You need a MacBook with macOS 14 or later, Apple silicon or Intel.
 - **Precise:** hold ⇧ to go four times as fine. In long videos a slow finger scrubs more finely.
 - **No accidents:** two fingers, your palm, the moment after typing and a held mouse button are ignored. If you like, it only reacts while you hold fn or ⌥.
 - The pointer stays put while you slide.
+- **Always there:** starts by itself when you turn on your Mac, if you like
 - **English or German:** switch the language in the settings.
+
+![Introduction](docs/images/introduction.png)
 
 ![Overlays](docs/images/overlays.png)
 

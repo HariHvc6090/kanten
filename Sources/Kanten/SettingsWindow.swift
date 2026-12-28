@@ -45,6 +45,8 @@ final class SettingsModel: ObservableObject {
     }
     func setLaunchesAtLogin(_ on: Bool) {
         do { try on ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister() } catch { SMAppService.openSystemSettingsLoginItems() }
+        // Switched off in System Settings before: only the person can switch it on again, there.
+        if on, SMAppService.mainApp.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
         launchesAtLogin = SMAppService.mainApp.status == .enabled
     }
 }

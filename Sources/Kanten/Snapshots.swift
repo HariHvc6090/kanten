@@ -25,6 +25,18 @@ enum Snapshots {
 
         for (name, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
             write(SettingsView(model: SettingsModel()), appearance, folder + "/settings-\(name).png")
+            for isInstalled in [false, true] {
+                let m = IntroductionModel(settings: SettingsModel(), isInstalled: isInstalled)
+                while m.canGoBack { m.back() }
+                for _ in m.pages {
+                    write(IntroductionView(model: m), appearance, folder + "/introduction-\(m.page)-\(name).png")
+                    if m.page == .tryOut {
+                        m.didUse(.edge(.top))
+                        write(IntroductionView(model: m), appearance, folder + "/introduction-tryOut-success-\(name).png")
+                    }
+                    m.next()
+                }
+            }
         }
     }
     private static func write(_ view: some View, _ appearance: NSAppearance.Name, _ path: String) {

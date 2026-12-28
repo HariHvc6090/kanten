@@ -69,6 +69,8 @@ final class Preferences {
     var edgeWidth: EdgeWidth { get { read("edgeWidth", .normal) } set { write(newValue.rawValue, "edgeWidth") } }
     var speed: Speed { get { read("speed", .normal) } set { write(newValue.rawValue, "speed") } }
     var holdKey: HoldKey { get { read("holdKey", .none) } set { write(newValue.rawValue, "holdKey") } }
+    /// Copy of the app that people want to keep outside of Applications, so Kanten asks only once.
+    var keptOutside: String? { get { d.string(forKey: "keptOutside") } set { d.set(newValue, forKey: "keptOutside") } }
     var launchedBefore: Bool { get { d.bool(forKey: "launchedBefore") } set { d.set(newValue, forKey: "launchedBefore") } }
 
     /// The key is the bundle identifier of an app, "" applies everywhere.

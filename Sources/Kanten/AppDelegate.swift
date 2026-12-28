@@ -7,11 +7,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem?
     private var controller: Controller?
     private let settings = SettingsWindow()
+    private let introduction = IntroductionWindow()
     private var hasTrackpad = true
     /// The app in front. Kanten itself does not count.
     private var frontApp: NSRunningApplication?
 
     static let homepage = URL(string: "https://github.com/HariHvc6090/kanten")!
+    private static var copy: String { version + " " + Bundle.main.bundlePath }
     static var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?" }
     static var isInApplications: Bool {
         ["/Applications/", NSHomeDirectory() + "/Applications/"].contains { Bundle.main.bundlePath.hasPrefix($0) }
@@ -21,6 +23,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let c = Controller(), prefs = Preferences.shared
         controller = c
         settings.model.tryClick = { [weak c] in c?.clicker.click($0) }
+        c.onUse = { [weak self] in self?.introduction.model?.didUse($0) }
+        introduction.finished = { [weak self] in self?.finishIntroduction($0) }
         frontApp = NSWorkspace.shared.frontmostApplication
         prefs.changed = { [weak self] in self?.apply() }
         hasTrackpad = c.trackpad.start()
@@ -35,10 +39,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem = item
         apply()
 
-        // Only from "Applications", otherwise the login item would point nowhere later.
-        if !prefs.launchedBefore, AppDelegate.isInApplications {
-            prefs.launchedBefore = true
-            try? SMAppService.mainApp.register()
+        if !prefs.launchedBefore {
+            showIntroduction()
+        } else if !AppDelegate.isInApplications, prefs.keptOutside != AppDelegate.copy {
+            showIntroduction(onlyInstall: true)
         }
         let center = NSWorkspace.shared.notificationCenter
         center.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] n in
@@ -52,8 +56,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
     /// Opening Kanten again while it is running brings up the settings.
-    func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows: Bool) -> Bool { settings.show(); return false }
+    func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        if introduction.isOpen { showIntroduction() } else { settings.show() }
+        return false
+    }
 
+    private func showIntroduction(onlyInstall: Bool = false) {
+        introduction.show(settings: settings.model, hasTrackpad: hasTrackpad, onlyInstall: onlyInstall) { [weak self] in self?.settings.show() }
+        apply()
+    }
+    private func finishIntroduction(_ model: IntroductionModel) {
+        let prefs = Preferences.shared
+        // Closed early the first time: start at login anyway, so Kanten does not just vanish after a restart.
+        // Only from "Applications", otherwise the login item would point nowhere later.
+        if !prefs.launchedBefore, !model.hasAnsweredLogin, AppDelegate.isInApplications { model.settings.setLaunchesAtLogin(true) }
+        if !AppDelegate.isInApplications { prefs.keptOutside = AppDelegate.copy }
+        prefs.launchedBefore = true
+        apply()
+    }
+
+    /// Quitting closes the introduction too, but that does not mean people are done with it.
+    func applicationShouldTerminate(_ a: NSApplication) -> NSApplication.TerminateReply {
+        introduction.finished = { _ in }
+        return .terminateNow
+    }
     func applicationWillTerminate(_ n: Notification) {
         controller?.trackpad.stop()
         controller?.media.finish()
@@ -61,16 +87,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func apply() {
         let prefs = Preferences.shared
-        controller?.mapping = prefs.mapping(for: frontApp?.bundleIdentifier)
+        // The introduction explains the setup for everywhere, so that one has to apply while it is open.
+        controller?.mapping = prefs.mapping(for: introduction.isOpen ? nil : frontApp?.bundleIdentifier)
         statusItem?.button?.appearsDisabled = !prefs.isOn
     }
     private func findTrackpad() {
         hasTrackpad = controller?.trackpad.start() ?? false
+        introduction.model?.hasTrackpad = hasTrackpad
         apply()
     }
 
 
-    private static let symbol: NSImage = {
+    static let symbol: NSImage = {
         let image = NSImage(size: NSSize(width: 18, height: 14), flipped: false) { r in
             let frame = NSBezierPath(roundedRect: r.insetBy(dx: 1, dy: 1), xRadius: 3, yRadius: 3)
             frame.lineWidth = 1
@@ -107,6 +135,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         menu.addItem(.separator())
         menu.addItem(item(tr("Settings …", "Einstellungen …"), false, key: ",") { [weak self] in self?.settings.show() })
+        menu.addItem(item(tr("Introduction …", "Einführung …"), false) { [weak self] in self?.showIntroduction() })
         menu.addItem(item(tr("Check for a new version", "Nach neuer Fassung sehen"), false) { NSWorkspace.shared.open(AppDelegate.homepage.appendingPathComponent("releases")) })
         menu.addItem(.separator())
         menu.addItem(item(tr("Quit", "Beenden"), false, key: "q") { NSApp.terminate(nil) })

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0 – 2026-12-28
+- New: a short introduction on the first launch. Try every edge and a corner, choose whether Kanten starts by itself, see where to find it. Open it again from the menu (#2)
+- New: if Kanten is opened from the download, it offers to put itself into the Applications folder (#2)
+- Fixed: the login item could point to a copy that no longer exists, then Kanten did not come back after a restart (#3)
+- Fixed: an old and a new version could run at the same time and move everything twice (#3)
+
 ## 1.1.0 – 2026-12-28
 - The app, the source code and all documentation are now in English
 - Switch the app to German in the settings

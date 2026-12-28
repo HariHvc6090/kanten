@@ -16,6 +16,8 @@ final class Controller {
     private let actions: ActionRunner
 
     var mapping = Mapping.standard { didSet { trackpad.mapping = mapping } }
+    /// The introduction wants to know what people try out.
+    var onUse: (Tour.Step) -> Void = { _ in }
     /// What the current swipe controls. Stays the same even if another app comes to the front meanwhile.
     private var current = Control.off
 
@@ -82,6 +84,7 @@ final class Controller {
             }
         case .ended(let edge):
             pointer.unlock()
+            if current != .off { onUse(.edge(edge)) }
             switch current {
             case .off: break
             case .changeTrack: overlay.hide(after: 0.7)
@@ -102,6 +105,7 @@ final class Controller {
             let action = mapping[corner]
             Log.write("corner \(corner.rawValue) \(action.stored.prefix { $0 != ":" })")
             clicker.click()
+            onUse(.corner(corner))
             guard let (symbol, text) = actions.run(action) else { return }
             overlay.show(OverlayContent(edge: corner.isTop ? .top : .bottom, symbol: symbol, value: nil, title: text))
             overlay.hide(after: 1)
