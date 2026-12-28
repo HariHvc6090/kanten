@@ -1,4 +1,5 @@
 import AppKit
+import CoreAudio
 import KantenCore
 
 /// `Kanten --selftest`: feeds in artificial fingers, measures on the real hardware and puts everything back.
@@ -44,6 +45,7 @@ enum SelfTest {
         await checkScrolling(c)
         await checkWindows()
         checkMonitors()
+        await checkAppVolume(c)
         checkIntroduction()
         checkInstaller()
         await checkMedia(c)
@@ -108,6 +110,37 @@ enum SelfTest {
             }
             check("\(control.rawValue): the right keys in both directions", ok, "\(count) steps")
         }
+    }
+
+    private static func checkAppVolume(_ c: Controller) async {
+        // The math on its own: stereo in, stereo out, half as loud.
+        func buffer(_ values: [Float], _ work: (UnsafeMutablePointer<AudioBufferList>) -> Void) -> [Float] {
+            var v = values
+            v.withUnsafeMutableBytes { raw in
+                var list = AudioBufferList(mNumberBuffers: 1, mBuffers: AudioBuffer(mNumberChannels: 2, mDataByteSize: UInt32(raw.count), mData: raw.baseAddress))
+                work(&list)
+            }
+            return v
+        }
+        var result: [Float] = []
+        _ = buffer([1, -1, 0.5, -0.5]) { input in result = buffer([9, 9, 9, 9]) { SoundRoute.pass(input, $0, from: 0.5, to: 0.5) } }
+        check("app volume: half as loud", result == [0.5, -0.5, 0.25, -0.25])
+
+        // An app that plays something must be found, and without the permission nothing may change.
+        let player = Process(), file = FileManager.default.temporaryDirectory.appendingPathComponent("kanten-selftest.wav")
+        defer { try? FileManager.default.removeItem(at: file) }
+        var wav = Data("RIFF".utf8)
+        func number<T: FixedWidthInteger>(_ v: T) { withUnsafeBytes(of: v.littleEndian) { wav.append(contentsOf: $0) } }
+        number(UInt32(36 + 88_200)); wav.append(Data("WAVEfmt ".utf8)); number(UInt32(16)); number(UInt16(1)); number(UInt16(1)); number(UInt32(44_100)); number(UInt32(88_200))
+        number(UInt16(2)); number(UInt16(16)); wav.append(Data("data".utf8)); number(UInt32(88_200)); wav.append(Data(count: 88_200))
+        try? wav.write(to: file)
+        player.executableURL = URL(fileURLWithPath: "/usr/bin/afplay")
+        player.arguments = [file.path]
+        try? player.run()
+        var found = false
+        for _ in 0..<10 where !found { try? await Task.sleep(for: .milliseconds(80)); found = !AppVolume.processes(of: player.processIdentifier).isEmpty }
+        player.terminate()
+        check("app volume: finds the sound of an app", found)
     }
 
     private static func checkMonitors() {

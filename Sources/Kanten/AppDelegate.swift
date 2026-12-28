@@ -87,6 +87,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationWillTerminate(_ n: Notification) {
         controller?.trackpad.stop()
         controller?.media.finish()
+        controller?.appVolume.finish()
     }
 
     private func apply() {

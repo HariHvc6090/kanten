@@ -41,8 +41,12 @@ cat > "$APP/Contents/Info.plist" <<P
 <key>CFBundleVersion</key><string>$VERSION</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>LSUIElement</key><true/>
+<key>NSAudioCaptureUsageDescription</key><string>Kanten needs this to turn down the sound of a single app. Nothing is recorded or stored.</string>
 </dict></plist>
 P
+mkdir -p "$APP/Contents/Resources/"{en,de}.lproj
+echo '"NSAudioCaptureUsageDescription" = "Kanten needs this to turn down the sound of a single app. Nothing is recorded or stored.";' > "$APP/Contents/Resources/en.lproj/InfoPlist.strings"
+echo '"NSAudioCaptureUsageDescription" = "Damit macht Kanten ein einzelnes Programm leiser. Es wird nichts aufgenommen oder gespeichert.";' > "$APP/Contents/Resources/de.lproj/InfoPlist.strings"
 IDENTITY=-
 [[ "${1:-}" == package ]] || IDENTITY=$(security find-identity -v -p codesigning | awk '/Apple Development/{print $2; exit}')
 codesign -f -s "${IDENTITY:--}" "$APP/Contents/Frameworks/libmedia.dylib" 2>/dev/null

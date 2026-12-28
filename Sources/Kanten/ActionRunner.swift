@@ -76,6 +76,7 @@ extension Control {
         case .microphone: return tr("Microphone", "Mikrofon")
         case .tabs: return tr("Switch tabs", "Tab wechseln")
         case .zoom: return "Zoom"
+        case .appVolume: return tr("App volume", "Lautstärke je Programm")
         case .warmth: return tr("Display warmth", "Warmes Licht")
         case .scroll: return tr("Scroll", "Scrollen")
         case .undo: return tr("Undo / redo", "Rückgängig")

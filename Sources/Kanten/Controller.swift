@@ -10,6 +10,7 @@ final class Controller {
     let microphone = AudioLevel(isInput: true)
     let alerts = AlertVolume()
     let warmth = Warmth()
+    let appVolume = AppVolume()
     let media = Media()
     let clicker = Clicker()
     private let overlay = Overlay()
@@ -79,6 +80,9 @@ final class Controller {
             pointer.remember()
         case .began(let edge):
             current = mapping[edge]
+            // With fn the volume edge only changes the app in front.
+            if current == .volume, Preferences.shared.holdKey != .fn, HoldKey.fn.isSatisfied { current = .appVolume }
+            if current == .appVolume { appVolume.aim(at: NSWorkspace.shared.frontmostApplication) }
             Log.write("began \(edge.rawValue) \(current.rawValue)")
             pointer.lock()
             clicker.click()
@@ -143,6 +147,7 @@ final class Controller {
     /// To the fixed value, and with the next double tap back to where it was.
     private func jump(_ edge: Edge) {
         let control = mapping[edge], preset = Preferences.shared.edgeTap.value
+        if control == .appVolume { appVolume.aim(at: NSWorkspace.shared.frontmostApplication) }
         guard let slider = level(for: control) else { return }
         clicker.click()
         guard let now = slider.read() else { showHint(edge, slider.hint); return overlay.hide(after: 1.5) }
@@ -162,7 +167,7 @@ final class Controller {
     /// `nil` if this is no slider with a value we know.
     private func level(for control: Control) -> Adjustable? {
         switch control {
-        case .volume, .microphone, .display, .keyboardLight, .alertVolume, .warmth:
+        case .volume, .microphone, .display, .keyboardLight, .alertVolume, .warmth, .appVolume:
             let slider = adjustable(for: control)
             return slider is StepAdjustable ? nil : slider
         default: return nil
@@ -176,6 +181,7 @@ final class Controller {
         case .microphone: return microphone
         case .alertVolume: return alerts
         case .warmth: return warmth
+        case .appVolume: return appVolume
         default: return volume
         }
     }
@@ -236,7 +242,9 @@ final class Controller {
         case .microphone: symbol = value == 0 || microphone.isMuted == true ? "mic.slash" : "mic"
         default: symbol = value == 0 || volume.isMuted == true ? "speaker.slash" : value < 0.34 ? "speaker.wave.1" : value < 0.67 ? "speaker.wave.2" : "speaker.wave.3"
         }
-        overlay.show(OverlayContent(edge: edge, symbol: symbol, value: value))
+        var content = OverlayContent(edge: edge, symbol: symbol, value: value)
+        if current == .appVolume { content.icon = appVolume.app?.icon }
+        overlay.show(content)
     }
 
     // MARK: Choosing

@@ -220,6 +220,7 @@ struct IntroductionView: View {
         case .microphone: return tr("That makes your microphone more or less sensitive.", "Damit wird dein Mikrofon empfindlicher oder leiser.")
         case .tabs: return tr("That goes through the tabs of the app in front.", "Damit gehst du durch die Tabs des vorderen Programms.")
         case .zoom: return tr("That makes what you see bigger or smaller.", "Damit wird der Inhalt größer oder kleiner.")
+        case .appVolume: return tr("That makes only the app in front louder or quieter.", "Damit wird nur das vordere Programm lauter oder leiser.")
         case .warmth: return tr("That makes the colors of the screen warmer, all the way down turns it off.", "Damit werden die Farben wärmer, ganz unten ist es aus.")
         case .scroll: return tr("That scrolls the page under the pointer.", "Damit scrollst du die Seite unter dem Mauszeiger.")
         case .undo: return tr("That takes back your last steps, or brings them back.", "Damit nimmst du deine letzten Schritte zurück oder holst sie wieder.")

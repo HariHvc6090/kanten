@@ -13,6 +13,8 @@ struct OverlayContent: Equatable {
     var trailing = ""
     /// Wide card with title and time, no matter on which edge.
     var isCard = false
+    /// Instead of the symbol, to show which app is meant.
+    var icon: NSImage?
     /// A row of icons to choose from.
     var icons: [NSImage] = []
     var selected = 0
@@ -74,7 +76,10 @@ struct OverlayView: View {
             }
         }
     }
-    private var symbol: some View {
+    @ViewBuilder private var symbol: some View {
+        if let icon = content.icon { Image(nsImage: icon).resizable().frame(width: 24, height: 24) } else { plainSymbol }
+    }
+    private var plainSymbol: some View {
         Image(systemName: content.symbol).font(.system(size: 16, weight: .light)).frame(width: 24, height: 20)
     }
     private var number: some View {
