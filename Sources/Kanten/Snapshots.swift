@@ -1,0 +1,47 @@
+import AppKit
+import KantenCore
+import SwiftUI
+
+/// `Kanten --snapshots <folder>`: saves all overlays and windows in light and dark. Add `-language de` for German.
+@MainActor
+enum Snapshots {
+    static func save(to folder: String) {
+        let all: [(String, OverlayContent)] = [
+            ("right", OverlayContent(edge: .right, symbol: "sun.max", value: 0.72)),
+            ("left", OverlayContent(edge: .left, symbol: "light.max", value: 0.35)),
+            ("top", OverlayContent(edge: .top, symbol: "speaker.wave.3", value: 1)),
+            ("bottom", OverlayContent(edge: .bottom, symbol: "play", value: 0.42,
+                                      title: tr("A rather long title that no longer fits into the line", "Ein ziemlich langer Titel, der nicht mehr in die Zeile passt"),
+                                      leading: "1:02:05", trailing: "2:27:40", isCard: true)),
+            ("corner", OverlayContent(edge: .top, symbol: "mic.slash", value: nil, title: tr("Microphone off", "Mikrofon aus"))),
+        ]
+        let row = { (scheme: ColorScheme) in
+            HStack(spacing: 0) { ForEach(all, id: \.0) { OverlayView(content: $0.1) } }
+                .background(scheme == .dark ? Color(white: 0.2) : Color(white: 0.85)).environment(\.colorScheme, scheme)
+        }
+        let r = ImageRenderer(content: VStack(spacing: 0) { row(.light); row(.dark) })
+        r.scale = 2
+        if let image = r.cgImage { write(NSBitmapImageRep(cgImage: image), folder + "/overlays.png") }
+
+        for (name, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+            write(SettingsView(model: SettingsModel()), appearance, folder + "/settings-\(name).png")
+        }
+    }
+    private static func write(_ view: some View, _ appearance: NSAppearance.Name, _ path: String) {
+        let v = NSHostingView(rootView: view)
+        let w = NSWindow(contentRect: NSRect(origin: .zero, size: v.fittingSize), styleMask: [.borderless], backing: .buffered, defer: false)
+        w.appearance = NSAppearance(named: appearance)
+        w.contentView = v
+        v.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date() + 0.3)
+        // Twice the resolution, no matter which screen is connected.
+        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(v.bounds.width * 2), pixelsHigh: Int(v.bounds.height * 2), bitsPerSample: 8,
+                                         samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return }
+        rep.size = v.bounds.size
+        v.cacheDisplay(in: v.bounds, to: rep)
+        write(rep, path)
+    }
+    private static func write(_ rep: NSBitmapImageRep, _ path: String) {
+        try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+    }
+}

@@ -1,0 +1,128 @@
+import AppKit
+import KantenCore
+import ServiceManagement
+import SwiftUI
+
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    private var statusItem: NSStatusItem?
+    private var controller: Controller?
+    private let settings = SettingsWindow()
+    private var hasTrackpad = true
+    /// The app in front. Kanten itself does not count.
+    private var frontApp: NSRunningApplication?
+
+    static let homepage = URL(string: "https://github.com/HariHvc6090/kanten")!
+    static var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?" }
+    static var isInApplications: Bool {
+        ["/Applications/", NSHomeDirectory() + "/Applications/"].contains { Bundle.main.bundlePath.hasPrefix($0) }
+    }
+
+    func applicationDidFinishLaunching(_ n: Notification) {
+        let c = Controller(), prefs = Preferences.shared
+        controller = c
+        settings.model.tryClick = { [weak c] in c?.clicker.click($0) }
+        frontApp = NSWorkspace.shared.frontmostApplication
+        prefs.changed = { [weak self] in self?.apply() }
+        hasTrackpad = c.trackpad.start()
+        Log.write("started, trackpad \(hasTrackpad ? "ready" : "missing")")
+        c.media.prepare()
+
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        item.menu = NSMenu()
+        item.menu?.delegate = self
+        item.button?.image = AppDelegate.symbol
+        item.button?.setAccessibilityLabel("Kanten")
+        statusItem = item
+        apply()
+
+        // Only from "Applications", otherwise the login item would point nowhere later.
+        if !prefs.launchedBefore, AppDelegate.isInApplications {
+            prefs.launchedBefore = true
+            try? SMAppService.mainApp.register()
+        }
+        let center = NSWorkspace.shared.notificationCenter
+        center.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] n in
+            guard let app = n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication, app != .current else { return }
+            self?.frontApp = app
+            self?.apply()
+        }
+        // After sleep the trackpad sometimes stays silent otherwise.
+        center.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self?.findTrackpad() }
+        }
+    }
+    /// Opening Kanten again while it is running brings up the settings.
+    func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows: Bool) -> Bool { settings.show(); return false }
+
+    func applicationWillTerminate(_ n: Notification) {
+        controller?.trackpad.stop()
+        controller?.media.finish()
+    }
+
+    private func apply() {
+        let prefs = Preferences.shared
+        controller?.mapping = prefs.mapping(for: frontApp?.bundleIdentifier)
+        statusItem?.button?.appearsDisabled = !prefs.isOn
+    }
+    private func findTrackpad() {
+        hasTrackpad = controller?.trackpad.start() ?? false
+        apply()
+    }
+
+
+    private static let symbol: NSImage = {
+        let image = NSImage(size: NSSize(width: 18, height: 14), flipped: false) { r in
+            let frame = NSBezierPath(roundedRect: r.insetBy(dx: 1, dy: 1), xRadius: 3, yRadius: 3)
+            frame.lineWidth = 1
+            NSColor.black.setStroke()
+            frame.stroke()
+            let line = NSBezierPath()
+            line.move(to: NSPoint(x: 5, y: 4)); line.line(to: NSPoint(x: 13, y: 4))
+            line.lineWidth = 2; line.lineCapStyle = .round
+            line.stroke()
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }()
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        let prefs = Preferences.shared
+        menu.removeAllItems()
+        let isMissing = !hasTrackpad
+        if isMissing {
+            menu.addItem(NSMenuItem(title: tr("No built-in trackpad found", "Kein eingebautes Trackpad gefunden"), action: nil, keyEquivalent: ""))
+            menu.addItem(item(tr("Search again", "Noch einmal suchen"), false) { [weak self] in self?.findTrackpad() })
+            menu.addItem(.separator())
+        }
+        menu.addItem(item(tr("Edges are on", "Kanten sind an"), prefs.isOn) { prefs.isOn.toggle() })
+        if let id = frontApp?.bundleIdentifier, let name = frontApp?.localizedName {
+            let here = prefs.mapping(for: id)
+            menu.addItem(item(tr("On in \(name)", "In \(name) an"), here.isOn, isEnabled: prefs.isOn) {
+                var new = here
+                new.isOn.toggle()
+                // On again and otherwise the same as everywhere: no need for an entry of its own any more.
+                prefs.mappings[id] = new == prefs.mapping(for: nil) ? nil : new
+            })
+        }
+        menu.addItem(.separator())
+        menu.addItem(item(tr("Settings …", "Einstellungen …"), false, key: ",") { [weak self] in self?.settings.show() })
+        menu.addItem(item(tr("Check for a new version", "Nach neuer Fassung sehen"), false) { NSWorkspace.shared.open(AppDelegate.homepage.appendingPathComponent("releases")) })
+        menu.addItem(.separator())
+        menu.addItem(item(tr("Quit", "Beenden"), false, key: "q") { NSApp.terminate(nil) })
+    }
+
+    private final class Handler: NSObject {
+        let work: () -> Void
+        init(_ work: @escaping () -> Void) { self.work = work }
+        @objc func run() { work() }
+    }
+    private func item(_ title: String, _ isChecked: Bool, isEnabled: Bool = true, key: String = "", _ work: @escaping () -> Void) -> NSMenuItem {
+        let handler = Handler(work)
+        let i = NSMenuItem(title: title, action: isEnabled ? #selector(Handler.run) : nil, keyEquivalent: key)
+        i.target = handler
+        i.representedObject = handler  // keeps the handler alive
+        i.state = isChecked ? .on : .off
+        return i
+    }
+}

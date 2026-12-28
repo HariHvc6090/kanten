@@ -1,0 +1,87 @@
+import CoreGraphics
+import Foundation
+import KantenCore
+
+/// SwiftUI has an `Edge` too. In this app it always means the edge of the trackpad.
+typealias Edge = KantenCore.Edge
+
+enum Language: String, CaseIterable {
+    case english = "en", german = "de"
+    var name: String { self == .english ? "English" : "Deutsch" }
+}
+/// The text in the language chosen in the settings. Both sit side by side, so no translation gets forgotten.
+func tr(_ english: String, _ german: String) -> String { Preferences.shared.language == .german ? german : english }
+
+enum EdgeWidth: String, CaseIterable {
+    case narrow, normal, wide
+    var mm: Double { [.narrow: 5, .normal: 7, .wide: 10][self]! }
+    var name: String { [.narrow: tr("Narrow", "Schmal"), .normal: "Normal", .wide: tr("Wide", "Breit")][self]! + ", \(Int(mm)) mm" }
+}
+enum ClickSpacing: String, CaseIterable {
+    case one, five, ten
+    var fraction: Double { [.one: 0.01, .five: 0.05, .ten: 0.1][self]! }
+    var name: String {
+        let percent = Int((fraction * 100).rounded())
+        return tr("every \(percent)%", "alle \(percent) %")
+    }
+}
+enum Speed: String, CaseIterable {
+    case slow, normal, fast
+    var factor: Double { [.slow: 0.6, .normal: 1, .fast: 1.6][self]! }
+    var name: String { [.slow: tr("Slow", "Ruhig"), .normal: "Normal", .fast: tr("Fast", "Schnell")][self]! }
+}
+enum HoldKey: String, CaseIterable {
+    case none, fn, option
+    var name: String { [.none: tr("Always", "Immer"), .fn: tr("Only with fn", "Nur mit fn"), .option: tr("Only with ⌥", "Nur mit ⌥")][self]! }
+    var isSatisfied: Bool {
+        let keys = CGEventSource.flagsState(.combinedSessionState)
+        switch self {
+        case .none: return true
+        case .fn: return keys.contains(.maskSecondaryFn)
+        case .option: return keys.contains(.maskAlternate)
+        }
+    }
+}
+
+/// Everything that can be set. Survives quitting.
+final class Preferences {
+    static let shared = Preferences()
+    /// Called after every change.
+    var changed: () -> Void = {}
+    private let d = UserDefaults.standard
+
+    private init() {
+        d.register(defaults: ["isOn": true])
+        if d.integer(forKey: "settingsVersion") < 2 {
+            for (name, value) in LegacySettings.translate(d.dictionaryRepresentation()) { d.set(value, forKey: name) }
+            d.set(2, forKey: "settingsVersion")
+        }
+    }
+    private func read<T: RawRepresentable>(_ name: String, _ fallback: T) -> T where T.RawValue == String {
+        d.string(forKey: name).flatMap(T.init(rawValue:)) ?? fallback
+    }
+    private func write(_ value: Any?, _ name: String) { d.set(value, forKey: name); changed() }
+
+    var isOn: Bool { get { d.bool(forKey: "isOn") } set { write(newValue, "isOn") } }
+    var language: Language { get { read("language", .english) } set { write(newValue.rawValue, "language") } }
+    var clickStrength: Clicker.Strength { get { read("clickStrength", .strong) } set { write(newValue.rawValue, "clickStrength") } }
+    var clickSpacing: ClickSpacing { get { read("clickSpacing", .five) } set { write(newValue.rawValue, "clickSpacing") } }
+    var edgeWidth: EdgeWidth { get { read("edgeWidth", .normal) } set { write(newValue.rawValue, "edgeWidth") } }
+    var speed: Speed { get { read("speed", .normal) } set { write(newValue.rawValue, "speed") } }
+    var holdKey: HoldKey { get { read("holdKey", .none) } set { write(newValue.rawValue, "holdKey") } }
+    var launchedBefore: Bool { get { d.bool(forKey: "launchedBefore") } set { d.set(newValue, forKey: "launchedBefore") } }
+
+    /// The key is the bundle identifier of an app, "" applies everywhere.
+    var mappings: [String: Mapping] {
+        get {
+            var all = (d.dictionary(forKey: "mappings") as? [String: [String: String]] ?? [:]).mapValues(Mapping.init(stored:))
+            if all[""] == nil { all[""] = .standard }
+            return all
+        }
+        set { write(newValue.mapValues(\.stored), "mappings") }
+    }
+    func mapping(for app: String?) -> Mapping {
+        let all = mappings
+        return app.flatMap { all[$0] } ?? all[""]!
+    }
+}
