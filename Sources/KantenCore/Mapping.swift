@@ -3,7 +3,7 @@ import Foundation
 /// What an edge controls.
 public enum Control: String, CaseIterable, Sendable {
     case scrub, arrowKeys, changeTrack, volume, microphone, display, keyboardLight, off
-    case alertVolume, switchApps, tabs, zoom, undo, scroll
+    case alertVolume, switchApps, tabs, zoom, undo, scroll, warmth
 
     /// Works with shortcuts of the app in front, step by step.
     public var stepsPerSwipe: Double? { [.tabs: 10, .zoom: 10, .undo: 16][self] }

@@ -26,11 +26,15 @@ enum SelfTest {
         var swapped = Mapping()
         swapped[.left] = .volume; swapped[.top] = .keyboardLight; swapped[.bottom] = .display; swapped[.right] = .microphone
         var more = Mapping()
-        more[.top] = .alertVolume
+        more[.top] = .alertVolume; more[.left] = .warmth
+        let warm = (isOn: c.warmth.isOn, strength: c.warmth.strength)
         for (name, mapping) in [("standard", Mapping.standard), ("swapped", swapped), ("more", more)] {
             c.mapping = mapping
             for edge in Edge.allCases where ![.scrub, .off].contains(mapping[edge]) { await checkSlider(c, edge, name) }
         }
+        if let strength = warm.strength { c.warmth.setStrength(strength) }
+        if let isOn = warm.isOn { c.warmth.turn(on: isOn) }
+        check("Night Shift as before", c.warmth.isOn == warm.isOn && abs((c.warmth.strength ?? 0) - (warm.strength ?? 0)) < 0.01, "\(warm.isOn == true ? "on" : "off"), \(warm.strength ?? -1)")
         c.mapping = .standard
         await checkMute(c)
         await checkJump(c)
