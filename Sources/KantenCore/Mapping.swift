@@ -5,6 +5,11 @@ public enum Control: String, CaseIterable, Sendable {
     case scrub, arrowKeys, changeTrack, volume, microphone, display, keyboardLight, off
     case alertVolume, switchApps, tabs, zoom, undo, scroll, warmth, appVolume, clipboard
 
+    /// What belongs together in a menu.
+    public static let groups: [[Control]] = [
+        [.volume, .appVolume, .alertVolume, .microphone], [.display, .keyboardLight, .warmth], [.scrub, .arrowKeys, .changeTrack],
+        [.tabs, .zoom, .undo, .scroll], [.switchApps, .clipboard], [.off],
+    ]
     /// What makes sense on a dial.
     public static let dials: [Control] = [.off, .volume, .display, .scrub, .arrowKeys, .zoom, .undo, .tabs, .scroll]
     /// Works with shortcuts of the app in front, step by step.
@@ -28,6 +33,10 @@ public enum Action: Hashable, Sendable {
 
     public static let simple: [Action] = [.nothing, .playPause, .nextTrack, .previousTrack, .mute, .muteMicrophone, .lock, .nextOutput, .displayOff, .missionControl, .screenshot, .clean, .windowLeft, .windowRight, .windowFull]
 
+    public static let groups: [[Action]] = [
+        [.playPause, .nextTrack, .previousTrack], [.mute, .muteMicrophone, .nextOutput], [.lock, .displayOff, .missionControl, .screenshot, .clean],
+        [.windowLeft, .windowRight, .windowFull], [.nothing],
+    ]
     public static let windows: [Action] = [.windowLeft, .windowRight, .windowFull]
 
     /// For saving.

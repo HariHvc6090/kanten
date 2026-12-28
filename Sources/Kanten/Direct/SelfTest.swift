@@ -396,6 +396,15 @@ enum SelfTest {
         p.mappings[test] = nil
         check("own setup per app", onlyThere && p.mappings == all)
 
+        let model = SettingsModel(), speed = p.speed
+        p.speed = speed == .fast ? .slow : .fast
+        let changed = p.speed
+        model.reset()
+        let isStandard = p.speed == .normal && p.mappings == ["": .standard] && p.dial == .off
+        if let before = model.beforeReset { model.undoReset(before) }
+        check("standard and undo", isStandard && p.speed == changed && p.mappings == all && model.beforeReset == nil)
+        p.speed = speed
+
         let d = AppDelegate(), menu = NSMenu(), isOn = p.isOn, language = p.language
         func press() { d.menuNeedsUpdate(menu); menu.performActionForItem(at: 0) }
         press()

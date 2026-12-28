@@ -95,3 +95,14 @@ final class SuggestionTests: XCTestCase {
         XCTAssertNil(Mapping.suggestion(for: "com.spotify.client", basedOn: base))
     }
 }
+
+final class GroupTests: XCTestCase {
+    /// Otherwise something new would be missing from the menus.
+    func testNothingIsMissingFromTheMenus() {
+        XCTAssertEqual(Set(Control.groups.joined()), Set(Control.allCases))
+        XCTAssertEqual(Control.groups.joined().count, Control.allCases.count)
+        XCTAssertEqual(Set(Action.groups.joined()), Set(Action.simple))
+        for a in Action.simple { XCTAssertEqual(Action(stored: a.stored), a) }
+        for c in Control.allCases { XCTAssertEqual(Mapping(stored: Mapping(edges: [.top: c]).stored)[.top], c) }
+    }
+}

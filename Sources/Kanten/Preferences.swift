@@ -96,6 +96,19 @@ final class Preferences {
     var keptOutside: String? { get { d.string(forKey: "keptOutside") } set { d.set(newValue, forKey: "keptOutside") } }
     var launchedBefore: Bool { get { d.bool(forKey: "launchedBefore") } set { d.set(newValue, forKey: "launchedBefore") } }
 
+    private static let resettable = ["clickStrength", "clickSound", "clickSpacing", "edgeWidth", "startZone", "palmGuard", "edgeTap", "guardInCalls", "dial", "speed", "holdKey", "mappings"]
+    /// Everything as on the first day, except for the language. Returns what was set before.
+    func reset() -> [String: Any] {
+        let before = d.dictionaryRepresentation().filter { Self.resettable.contains($0.key) }
+        Self.resettable.forEach(d.removeObject)
+        changed()
+        return before
+    }
+    func restore(_ before: [String: Any]) {
+        Self.resettable.forEach { d.set(before[$0], forKey: $0) }
+        changed()
+    }
+
     /// The key is the bundle identifier of an app, "" applies everywhere.
     var mappings: [String: Mapping] {
         get {

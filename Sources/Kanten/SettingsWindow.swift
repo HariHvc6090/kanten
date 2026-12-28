@@ -16,7 +16,7 @@ final class SettingsModel: ObservableObject {
 
     var mapping: Mapping {
         get { prefs.mapping(for: target) }
-        set { objectWillChange.send(); prefs.mappings[target] = newValue }
+        set { beforeReset = nil; objectWillChange.send(); prefs.mappings[target] = newValue }
     }
     /// Only if it suits the app and is not in use yet.
     var suggestion: Mapping? {
@@ -27,8 +27,13 @@ final class SettingsModel: ObservableObject {
     var apps: [String] { prefs.mappings.keys.filter { !$0.isEmpty }.sorted { SettingsModel.name($0) < SettingsModel.name($1) } }
 
     func binding<T>(_ path: ReferenceWritableKeyPath<Preferences, T>) -> Binding<T> {
-        Binding(get: { self.prefs[keyPath: path] }, set: { self.objectWillChange.send(); self.prefs[keyPath: path] = $0 })
+        Binding(get: { self.prefs[keyPath: path] }, set: { self.beforeReset = nil; self.objectWillChange.send(); self.prefs[keyPath: path] = $0 })
     }
+    /// What was set before "Restore standard", as long as the window is open and nothing else was changed.
+    @Published private(set) var beforeReset: [String: Any]?
+    func reset() { target = ""; beforeReset = prefs.reset() }
+    func undoReset(_ before: [String: Any]) { beforeReset = nil; prefs.restore(before) }
+
     static func name(_ identifier: String) -> String {
         guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: identifier) else { return identifier }
         return url.deletingPathExtension().lastPathComponent
@@ -136,7 +141,7 @@ struct SettingsView: View {
                 HStack {
                     menu(for: Edge.left)
                     Spacer()
-                    Text(tr("Edge: slide one finger\nCorner: double-tap\nwith ⇧ four times as fine", "Kante: ein Finger entlang\nEcke: doppelt tippen\nmit ⇧ viermal so fein"))
+                    Text(explanation)
                         .multilineTextAlignment(.center).lineSpacing(4).opacity(0.6)
                     Spacer()
                     menu(for: Edge.right)
@@ -150,10 +155,18 @@ struct SettingsView: View {
         .opacity(m.isOn ? 1 : 0.35)
         .disabled(!m.isOn)
     }
+    private var explanation: String {
+        let text = tr("Edge: slide one finger\nCorner: double-tap\nwith ⇧ four times as fine", "Kante: ein Finger entlang\nEcke: doppelt tippen\nmit ⇧ viermal so fein")
+        return model.mapping.uses(.volume) && model.prefs.holdKey != .fn ? text + tr("\nvolume with fn: only this app", "\nLautstärke mit fn: nur dieses Programm") : text
+    }
     private func menu(for edge: Edge) -> some View {
         Menu(model.mapping[edge].name) {
-            ForEach(SystemActions.controls, id: \.self) { c in
-                Toggle(c.name, isOn: Binding(get: { model.mapping[edge] == c }, set: { _ in model.mapping[edge] = c }))
+            ForEach(Control.groups, id: \.self) { group in
+                Section {
+                    ForEach(group.filter(SystemActions.controls.contains), id: \.self) { c in
+                        Toggle(c.name, isOn: Binding(get: { model.mapping[edge] == c }, set: { _ in model.mapping[edge] = c }))
+                    }
+                }
             }
         }
         .fixedSize()
@@ -161,8 +174,12 @@ struct SettingsView: View {
     }
     private func menu(for corner: Corner) -> some View {
         Menu(model.mapping[corner].name) {
-            ForEach(SystemActions.actions, id: \.self) { a in
-                Toggle(a.name, isOn: Binding(get: { model.mapping[corner] == a }, set: { _ in model.mapping[corner] = a }))
+            ForEach(Action.groups, id: \.self) { group in
+                Section {
+                    ForEach(group.filter(SystemActions.actions.contains), id: \.self) { a in
+                        Toggle(a.name, isOn: Binding(get: { model.mapping[corner] == a }, set: { _ in model.mapping[corner] = a }))
+                    }
+                }
             }
             Divider()
             Menu(tr("Shortcut", "Kurzbefehl")) {
@@ -179,28 +196,42 @@ struct SettingsView: View {
     }
 
     private var rules: some View {
-        Grid(alignment: .leading, horizontalSpacing: 24, verticalSpacing: 8) {
+        Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 8) {
             GridRow {
-                Text(tr("Clicks", "Klicken"))
+                label(tr("Clicks", "Klicken"))
                 picker(model.binding(\.clickStrength), Clicker.Strength.allCases) { $0.name }
                     .onChange(of: model.prefs.clickStrength) { _, new in model.tryClick(new) }
-                picker(model.binding(\.clickSpacing), ClickSpacing.allCases, width: 140) { $0.name }.disabled(model.prefs.clickStrength == .off)
+                label(tr("Spacing", "Abstand"))
+                picker(model.binding(\.clickSpacing), ClickSpacing.allCases) { $0.name }.disabled(model.prefs.clickStrength == .off)
             }
-            GridRow { Text(tr("Speed", "Tempo")); picker(model.binding(\.speed), Speed.allCases) { $0.name } }
-            GridRow { Text(tr("Edge", "Rand")); picker(model.binding(\.edgeWidth), EdgeWidth.allCases) { $0.name } }
-            GridRow { Text(tr("Start", "Beginn")); picker(model.binding(\.startZone), StartZone.allCases) { $0.name } }
-            GridRow { Text(tr("Double tap", "Doppeltipp")); picker(model.binding(\.edgeTap), EdgeTap.allCases) { $0.name } }
-            GridRow { Text(tr("Dial", "Drehrad")); picker(model.binding(\.dial), SystemActions.dials) { $0.name } }
-            GridRow { Text(tr("Palm guard", "Handballen")); picker(model.binding(\.palmGuard), PalmGuard.allCases) { $0.name } }
-            GridRow { Text(tr("Reacts", "Reagiert")); picker(model.binding(\.holdKey), HoldKey.allCases) { $0.name } }
             GridRow {
-                Text(tr("In calls", "Im Anruf"))
+                label(tr("Speed", "Tempo")); picker(model.binding(\.speed), Speed.allCases) { $0.name }
+                label(tr("Reacts", "Reagiert")); picker(model.binding(\.holdKey), HoldKey.allCases) { $0.name }
+            }
+            GridRow {
+                label(tr("Edge", "Rand")); picker(model.binding(\.edgeWidth), EdgeWidth.allCases) { $0.name }
+                label(tr("Start", "Beginn")); picker(model.binding(\.startZone), StartZone.allCases) { $0.name }
+                    .help(tr("Where on an edge a swipe may begin", "Wo auf einer Kante das Wischen beginnen darf"))
+            }
+            GridRow {
+                label(tr("Palm guard", "Handballen")); picker(model.binding(\.palmGuard), PalmGuard.allCases) { $0.name }
+                    .help(tr("Strict: shorter contacts count as a palm, and after typing the edges rest longer", "Streng: schon kleinere Auflagen gelten als Handballen, und nach dem Tippen ruhen die Kanten länger"))
+                label(tr("Double tap", "Doppeltipp")); picker(model.binding(\.edgeTap), EdgeTap.allCases) { $0.name }
+                    .help(tr("Double-tap an edge to jump to this value, again to go back", "Kante doppelt tippen springt auf diesen Wert, noch einmal geht es zurück"))
+            }
+            GridRow {
+                label(tr("Dial", "Drehrad")); picker(model.binding(\.dial), SystemActions.dials) { $0.name }
+                    .help(tr("Swipe diagonally out of a corner, then circle with one finger", "Schräg aus einer Ecke wischen, dann mit einem Finger kreisen"))
+                label(tr("In calls", "Im Anruf"))
                 Toggle(tr("corners only with fn", "Ecken nur mit fn"), isOn: model.binding(\.guardInCalls)).toggleStyle(.checkbox)
             }
-            GridRow { Text(tr("Language", "Sprache")); picker(model.binding(\.language), Language.allCases) { $0.name } }
+            GridRow {
+                label(tr("Language", "Sprache")); picker(model.binding(\.language), Language.allCases) { $0.name }
+            }
         }
     }
-    private func picker<T: Hashable>(_ value: Binding<T>, _ all: [T], width: CGFloat = 170, _ name: @escaping (T) -> String) -> some View {
+    private func label(_ text: String) -> some View { Text(text).frame(width: 84, alignment: .leading) }
+    private func picker<T: Hashable>(_ value: Binding<T>, _ all: [T], width: CGFloat = 188, _ name: @escaping (T) -> String) -> some View {
         Picker("", selection: value) { ForEach(all, id: \.self) { Text(name($0)).tag($0) } }
             .labelsHidden().pickerStyle(.menu).frame(width: width, alignment: .leading)
     }
@@ -209,6 +240,11 @@ struct SettingsView: View {
         HStack {
             Toggle(tr("Start at login", "Beim Anmelden starten"), isOn: Binding(get: { model.launchesAtLogin }, set: { model.setLaunchesAtLogin($0) })).toggleStyle(.checkbox)
             Spacer()
+            if let before = model.beforeReset {
+                Button(tr("Undo", "Rückgängig")) { model.undoReset(before) }
+            } else {
+                Button(tr("Restore standard", "Standard wiederherstellen")) { model.reset() }
+            }
             Text("Version \(AppDelegate.version)").opacity(0.6)
         }
     }
