@@ -17,28 +17,28 @@ final class TapRecognizerTests: XCTestCase {
     func testDoubleTapInEveryCorner() {
         for (corner, x, y) in [(Corner.topLeft, 4.0, 73.0), (.topRight, 121, 73), (.bottomLeft, 4, 4), (.bottomRight, 121, 4)] {
             var t = TapRecognizer(geometry: geometry)
-            XCTAssertEqual(tap(&t, x, y, at: 0), [.touched(corner)])
-            XCTAssertEqual(tap(&t, x, y, at: 0.25), [.touched(corner), .doubleTapped(corner)])
-            XCTAssertEqual(tap(&t, x, y, at: 0.5), [.touched(corner)], "a third tap starts over")
+            XCTAssertEqual(tap(&t, x, y, at: 0), [.touched(.corner(corner))])
+            XCTAssertEqual(tap(&t, x, y, at: 0.25), [.touched(.corner(corner)), .doubleTapped(.corner(corner))])
+            XCTAssertEqual(tap(&t, x, y, at: 0.5), [.touched(.corner(corner))], "a third tap starts over")
         }
     }
     func testTooSlow() {
         var t = TapRecognizer(geometry: geometry)
         _ = tap(&t, 4, 73, at: 0)
-        XCTAssertEqual(tap(&t, 4, 73, at: 0.6), [.touched(.topLeft)])
+        XCTAssertEqual(tap(&t, 4, 73, at: 0.6), [.touched(.corner(.topLeft))])
     }
     func testHoldingAndSwipingAreNotTaps() {
         var t = TapRecognizer(geometry: geometry)
-        XCTAssertEqual(tap(&t, 4, 73, at: 0, duration: 0.6), [.touched(.topLeft), .released])
-        XCTAssertEqual(tap(&t, 4, 73, at: 1, slips: 8), [.touched(.topLeft), .released])
+        XCTAssertEqual(tap(&t, 4, 73, at: 0, duration: 0.6), [.touched(.corner(.topLeft)), .released])
+        XCTAssertEqual(tap(&t, 4, 73, at: 1, slips: 8), [.touched(.corner(.topLeft)), .released])
     }
     func testTwoDifferentCorners() {
         var t = TapRecognizer(geometry: geometry)
         _ = tap(&t, 4, 73, at: 0)
-        XCTAssertEqual(tap(&t, 121, 73, at: 0.2), [.touched(.topRight)])
+        XCTAssertEqual(tap(&t, 121, 73, at: 0.2), [.touched(.corner(.topRight))])
     }
     func testMiddleEdgeAndDisabled() {
-        var t = TapRecognizer(geometry: geometry, active: [.topLeft])
+        var t = TapRecognizer(geometry: geometry, active: [.corner(.topLeft)])
         XCTAssertEqual(tap(&t, 60, 40, at: 0), [])
         XCTAssertEqual(tap(&t, 60, 73, at: 1), [])
         XCTAssertEqual(tap(&t, 121, 73, at: 2), [])

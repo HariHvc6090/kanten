@@ -31,6 +31,7 @@ enum SelfTest {
         }
         c.mapping = .standard
         await checkMute(c)
+        await checkJump(c)
         checkIntroduction()
         checkInstaller()
         await checkMedia(c)
@@ -76,6 +77,25 @@ enum SelfTest {
         let microphone = c.microphone.isMuted, level = c.microphone.read()
         let first = c.microphone.toggleMute(), second = c.microphone.toggleMute()
         check("mute microphone", microphone != nil && first == microphone.map { !$0 } && second == microphone && c.microphone.read() == level)
+    }
+
+    /// Uses the display, so nothing gets louder.
+    private static func checkJump(_ c: Controller) async {
+        let before = Preferences.shared.edgeTap, finger = Finger(id: 1, x: 0.99, y: 0.5)
+        guard let start = c.display.read(), abs(start - 0.5) > 0.05 else { return print("open   double tap on an edge (display is at 50% already)") }
+        Preferences.shared.edgeTap = .half
+        c.trackpad.apply()
+        await FakeFingers.doubleTap(c, finger)
+        let there = c.display.read() ?? 0
+        await FakeFingers.doubleTap(c, finger)
+        let back = c.display.read() ?? 0
+        Preferences.shared.edgeTap = .off
+        c.trackpad.apply()
+        await FakeFingers.doubleTap(c, finger)
+        check("double tap on an edge: 50% and back", abs(there - 0.5) < 0.03 && abs(back - start) < 0.03 && abs((c.display.read() ?? 0) - start) < 0.03,
+              String(format: "%.2f -> %.2f -> %.2f", start, there, back))
+        Preferences.shared.edgeTap = before
+        c.trackpad.apply()
     }
 
     private static func checkIntroduction() {
@@ -144,7 +164,7 @@ enum SelfTest {
             check("setting: \(name)", ok && p[keyPath: path] == before)
         }
         choice("clicks", \.clickStrength); choice("spacing", \.clickSpacing); choice("edge width", \.edgeWidth)
-        choice("start", \.startZone); choice("palm guard", \.palmGuard)
+        choice("start", \.startZone); choice("palm guard", \.palmGuard); choice("double tap", \.edgeTap)
         choice("speed", \.speed); choice("hold key", \.holdKey); choice("language", \.language)
         var own = Mapping.standard
         own[.left] = .volume; own.isOn = false

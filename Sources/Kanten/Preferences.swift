@@ -25,6 +25,12 @@ extension StartZone {
 extension PalmGuard {
     var name: String { [.relaxed: tr("Relaxed", "Locker"), .normal: "Normal", .strong: tr("Strict", "Streng")][self]! }
 }
+/// Where a double tap on an edge jumps to.
+enum EdgeTap: String, CaseIterable {
+    case off, quarter, half, full
+    var value: Double { [.off: 0, .quarter: 0.25, .half: 0.5, .full: 1][self]! }
+    var name: String { self == .off ? tr("Nothing", "Nichts") : "\(Int(value * 100))" + tr("% and back", " % und zurück") }
+}
 enum ClickSpacing: String, CaseIterable {
     case one, five, ten
     var fraction: Double { [.one: 0.01, .five: 0.05, .ten: 0.1][self]! }
@@ -77,6 +83,7 @@ final class Preferences {
     var edgeWidth: EdgeWidth { get { read("edgeWidth", .normal) } set { write(newValue.rawValue, "edgeWidth") } }
     var startZone: StartZone { get { read("startZone", .whole) } set { write(newValue.rawValue, "startZone") } }
     var palmGuard: PalmGuard { get { read("palmGuard", .normal) } set { write(newValue.rawValue, "palmGuard") } }
+    var edgeTap: EdgeTap { get { read("edgeTap", .off) } set { write(newValue.rawValue, "edgeTap") } }
     var speed: Speed { get { read("speed", .normal) } set { write(newValue.rawValue, "speed") } }
     var holdKey: HoldKey { get { read("holdKey", .none) } set { write(newValue.rawValue, "holdKey") } }
     /// Copy of the app that people want to keep outside of Applications, so Kanten asks only once.

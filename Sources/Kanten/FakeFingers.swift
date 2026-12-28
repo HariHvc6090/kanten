@@ -30,8 +30,10 @@ enum FakeFingers {
         try? await Task.sleep(for: .milliseconds(350))
     }
     static func doubleTap(_ c: Controller, _ corner: Corner) async {
+        await doubleTap(c, Finger(id: 1, x: corner.isLeft ? 0.03 : 0.97, y: corner.isTop ? 0.95 : 0.05))
+    }
+    static func doubleTap(_ c: Controller, _ f: Finger) async {
         await waitForQuiet()
-        let f = Finger(id: 1, x: corner.isLeft ? 0.03 : 0.97, y: corner.isTop ? 0.95 : 0.05)
         for i in 0..<2 {
             c.trackpad.process([f], time: Double(i) * 0.2)
             c.trackpad.process([], time: Double(i) * 0.2 + 0.08)

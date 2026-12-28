@@ -26,6 +26,7 @@ final class Controller {
     private var detent = Detent(value: 0)
     private var way = 0.0
     private var hasChangedTrack = false
+    private var beforeJump: [Control: Double] = [:]
 
     /// With ⇧ everything is four times as fine.
     private var factor: Double {
@@ -54,7 +55,8 @@ final class Controller {
     init() {
         actions = ActionRunner(media: media, volume: volume, microphone: microphone)
         trackpad.onSwipe = { [weak self] in self?.handle($0) }
-        trackpad.onCorner = { [weak self] in self?.handle($0) }
+        trackpad.onTap = { [weak self] in self?.handle($0) }
+        trackpad.canJump = { [weak self] in self?.level(for: $0) != nil }
     }
 
     func handle(_ event: SwipeEvent) {
@@ -94,13 +96,16 @@ final class Controller {
         }
     }
 
-    // MARK: Corners
+    // MARK: Double taps
 
     func handle(_ message: TapRecognizer.Message) {
         switch message {
         case .touched: catcher.place()
         case .released: catcher.remove()
-        case .doubleTapped(let corner):
+        case .doubleTapped(.edge(let edge)):
+            catcher.remove(after: 0.5)
+            jump(edge)
+        case .doubleTapped(.corner(let corner)):
             catcher.remove(after: 0.5)  // the second click arrives shortly after lifting
             let action = mapping[corner]
             Log.write("corner \(corner.rawValue) \(action.stored.prefix { $0 != ":" })")
@@ -112,7 +117,34 @@ final class Controller {
         }
     }
 
+    /// To the fixed value, and with the next double tap back to where it was.
+    private func jump(_ edge: Edge) {
+        let control = mapping[edge], preset = Preferences.shared.edgeTap.value
+        guard let slider = level(for: control) else { return }
+        clicker.click()
+        guard let now = slider.read() else { showHint(edge, slider.hint); return overlay.hide(after: 1.5) }
+        let isThere = abs(now - preset) < 0.02
+        let target = isThere ? beforeJump[control] ?? now : preset
+        if !isThere { beforeJump[control] = now }
+        slider.set(target)
+        current = control
+        level = Level(value: target)
+        showLevel(edge)
+        level = nil
+        overlay.hide(after: 1)
+    }
+
     // MARK: Brightness, keyboard light, volume, microphone
+
+    /// `nil` if this is no slider with a value we know.
+    private func level(for control: Control) -> Adjustable? {
+        switch control {
+        case .volume, .microphone, .display, .keyboardLight:
+            let slider = adjustable(for: control)
+            return slider is StepAdjustable ? nil : slider
+        default: return nil
+        }
+    }
 
     func adjustable(for control: Control) -> Adjustable {
         switch control {

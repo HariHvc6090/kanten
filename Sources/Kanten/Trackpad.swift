@@ -8,8 +8,10 @@ import KantenCore
 final class Trackpad {
     /// Always arrives on the main thread.
     var onSwipe: ((SwipeEvent) -> Void)?
-    var onCorner: ((TapRecognizer.Message) -> Void)?
+    var onTap: ((TapRecognizer.Message) -> Void)?
     var mapping = Mapping.standard { didSet { apply() } }
+    /// Sliders that can jump to a fixed value on a double tap.
+    var canJump: (Control) -> Bool = { _ in false }
 
     private let source = FingerSource()
     private let lock = NSLock()
@@ -51,7 +53,8 @@ final class Trackpad {
         swipes.zone = p.startZone
         taps.palms = p.palmGuard
         taps.geometry = geometry
-        taps.active = p.isOn ? mapping.activeCorners : []
+        taps.active = p.isOn ? Set(mapping.activeCorners.map(Spot.corner)) : []
+        if p.isOn, p.edgeTap != .off { taps.active.formUnion(mapping.activeEdges.filter { canJump(mapping[$0]) }.map(Spot.edge)) }
         lock.unlock()
         if !p.isOn { cancel() }
     }
@@ -60,10 +63,10 @@ final class Trackpad {
     func process(_ fingers: [Finger], time: Double) {
         lock.lock()
         let event = swipes.process(fingers, time: time, mayBegin: Trackpad.handsAreFree)
-        let corner = taps.process(fingers, time: time, mayBegin: Trackpad.handsAreFree)
+        let tap = taps.process(fingers, time: time, mayBegin: Trackpad.handsAreFree)
         lastFrame = ProcessInfo.processInfo.systemUptime
         lock.unlock()
-        if let corner { DispatchQueue.main.async { [self] in onCorner?(corner) } }
+        if let tap { DispatchQueue.main.async { [self] in onTap?(tap) } }
         guard let event else { return }
         DispatchQueue.main.async { [self] in
             switch event {
