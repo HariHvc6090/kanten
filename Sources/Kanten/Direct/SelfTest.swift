@@ -25,7 +25,9 @@ enum SelfTest {
         // Every slider once on its usual edge and once on another one.
         var swapped = Mapping()
         swapped[.left] = .volume; swapped[.top] = .keyboardLight; swapped[.bottom] = .display; swapped[.right] = .microphone
-        for (name, mapping) in [("standard", Mapping.standard), ("swapped", swapped)] {
+        var more = Mapping()
+        more[.top] = .alertVolume
+        for (name, mapping) in [("standard", Mapping.standard), ("swapped", swapped), ("more", more)] {
             c.mapping = mapping
             for edge in Edge.allCases where ![.scrub, .off].contains(mapping[edge]) { await checkSlider(c, edge, name) }
         }

@@ -8,6 +8,7 @@ final class Controller {
     let keyboard = KeyboardLight()
     let volume = AudioLevel(isInput: false)
     let microphone = AudioLevel(isInput: true)
+    let alerts = AlertVolume()
     let media = Media()
     let clicker = Clicker()
     private let overlay = Overlay()
@@ -139,7 +140,7 @@ final class Controller {
     /// `nil` if this is no slider with a value we know.
     private func level(for control: Control) -> Adjustable? {
         switch control {
-        case .volume, .microphone, .display, .keyboardLight:
+        case .volume, .microphone, .display, .keyboardLight, .alertVolume:
             let slider = adjustable(for: control)
             return slider is StepAdjustable ? nil : slider
         default: return nil
@@ -151,6 +152,7 @@ final class Controller {
         case .keyboardLight: return keyboard
         case .display: return display
         case .microphone: return microphone
+        case .alertVolume: return alerts
         default: return volume
         }
     }
@@ -206,6 +208,7 @@ final class Controller {
         switch current {
         case .keyboardLight: symbol = value == 0 ? "light.min" : "light.max"
         case .display: symbol = value < 0.5 ? "sun.min" : "sun.max"
+        case .alertVolume: symbol = value == 0 ? "bell.slash" : "bell"
         case .microphone: symbol = value == 0 || microphone.isMuted == true ? "mic.slash" : "mic"
         default: symbol = value == 0 || volume.isMuted == true ? "speaker.slash" : value < 0.34 ? "speaker.wave.1" : value < 0.67 ? "speaker.wave.2" : "speaker.wave.3"
         }
