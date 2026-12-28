@@ -193,6 +193,10 @@ struct SettingsView: View {
             GridRow { Text(tr("Dial", "Drehrad")); picker(model.binding(\.dial), SystemActions.dials) { $0.name } }
             GridRow { Text(tr("Palm guard", "Handballen")); picker(model.binding(\.palmGuard), PalmGuard.allCases) { $0.name } }
             GridRow { Text(tr("Reacts", "Reagiert")); picker(model.binding(\.holdKey), HoldKey.allCases) { $0.name } }
+            GridRow {
+                Text(tr("In calls", "Im Anruf"))
+                Toggle(tr("corners only with fn", "Ecken nur mit fn"), isOn: model.binding(\.guardInCalls)).toggleStyle(.checkbox)
+            }
             GridRow { Text(tr("Language", "Sprache")); picker(model.binding(\.language), Language.allCases) { $0.name } }
         }
     }

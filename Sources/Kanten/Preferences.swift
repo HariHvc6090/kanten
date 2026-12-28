@@ -86,6 +86,8 @@ final class Preferences {
     var startZone: StartZone { get { read("startZone", .whole) } set { write(newValue.rawValue, "startZone") } }
     var palmGuard: PalmGuard { get { read("palmGuard", .normal) } set { write(newValue.rawValue, "palmGuard") } }
     var edgeTap: EdgeTap { get { read("edgeTap", .off) } set { write(newValue.rawValue, "edgeTap") } }
+    /// In a call corners need fn, so nobody locks the Mac by accident.
+    var guardInCalls: Bool { get { d.bool(forKey: "guardInCalls") } set { write(newValue, "guardInCalls") } }
     /// What the dial moves after a diagonal swipe out of a corner.
     var dial: Control { get { read("dial", .off) } set { write(newValue.rawValue, "dial") } }
     var speed: Speed { get { read("speed", .normal) } set { write(newValue.rawValue, "speed") } }

@@ -41,6 +41,7 @@ enum SelfTest {
         await checkJump(c)
         await checkDial(c)
         await checkCleaning(c)
+        await checkCalls(c)
         checkOutput()
         await checkSwitchingApps(c)
         await checkKeys(c)
@@ -273,6 +274,19 @@ enum SelfTest {
               String(format: "%.2f -> %.2f -> %.2f", start, there, back))
         Preferences.shared.edgeTap = before
         c.trackpad.apply()
+    }
+
+    /// Without switching on microphone or camera: only whether macOS answers, and quickly enough while a finger is coming down.
+    private static func checkCalls(_ c: Controller) async {
+        _ = CallDetector.isInCall
+        let start = ProcessInfo.processInfo.systemUptime, inCall = CallDetector.isInCall, time = ProcessInfo.processInfo.systemUptime - start
+        let before = (isOn: Preferences.shared.guardInCalls, muted: c.volume.isMuted)
+        Preferences.shared.guardInCalls = true
+        await FakeFingers.doubleTap(c, .topRight)
+        let reacted = c.volume.isMuted != before.muted
+        if reacted { await FakeFingers.doubleTap(c, .topRight) }
+        Preferences.shared.guardInCalls = before.isOn
+        check("calls: corners react only outside of them", reacted == !inCall && time < 0.01 && c.volume.isMuted == before.muted, String(format: "in a call: %@, %.1f ms", inCall ? "yes" : "no", time * 1000))
     }
 
     private static func checkCleaning(_ c: Controller) async {

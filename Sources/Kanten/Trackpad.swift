@@ -76,7 +76,7 @@ final class Trackpad {
         // As long as it is a dial, edges and corners see no finger.
         let others = dial.isActive ? [] : fingers
         let event = swipes.process(others, time: time, mayBegin: Trackpad.handsAreFree)
-        let tap = taps.process(others, time: time, mayBegin: Trackpad.handsAreFree)
+        let tap = taps.process(others, time: time, mayBegin: Trackpad.mayTap)
         lastFrame = now
         lock.unlock()
         if let turn { DispatchQueue.main.async { [self] in report(turn) } }
@@ -98,6 +98,11 @@ final class Trackpad {
         CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown) > Preferences.shared.palmGuard.typingPause
             && !CGEventSource.buttonState(.combinedSessionState, button: .left)
             && Preferences.shared.holdKey.isSatisfied
+    }
+
+    /// Only asked when a finger lands in a corner, so a look at microphone and camera costs nothing otherwise.
+    private static func mayTap() -> Bool {
+        handsAreFree() && (!Preferences.shared.guardInCalls || HoldKey.fn.isSatisfied || !CallDetector.isInCall)
     }
 
     private func report(_ event: DialEvent) {
